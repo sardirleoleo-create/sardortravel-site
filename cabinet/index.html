@@ -1230,14 +1230,34 @@ function renderCabinet(D){
     let h = '<section class="lc"><div class="lc-h"><div class="k">Ваш канал продаж</div><h2>Заявки → продажи → деньги</h2><p>с 1 сентября · по дате продажи: бронь учитывается в том месяце, когда её продали. Не зависит от выбранного месяца и может отличаться от «Начислено» вверху: там по дате тура и только прошедшие экскурсии.</p></div>'
       + '<div class="money"><div class="k">Вы заработали</div><div class="v">' + thb(T.com) + '</div><div class="s">'
       + 'по всем броням от вашего имени' + '</div></div><div class="fun">';
-    if (T.L) h += '<div class="fs"><span class="n">' + fmt(T.L) + '</span><span class="t"><i style="width:100%"></i></span><span class="l">заявок</span></div>';
+    const FN = D.funnel || {}, DL = FN.deals || null;
+    if (T.L) h += '<div class="fs"><span class="n">' + fmt(T.L) + '</span><span class="t"><i style="width:100%"></i></span><span class="l">лидов</span></div>';
+    if (DL) { const dS = ks.reduce((a,k) => a + (DL[k]||0), 0); h += '<div class="fs"><span class="n">' + fmt(dS) + '</span><span class="t"><i style="width:' + Math.max(3, Math.min(100, dS*100/base)) + '%"></i></span><span class="l">сделок</span></div>'; }
     h += '<div class="fs"><span class="n">' + fmt(T.n) + '</span><span class="t"><i style="width:' + Math.max(3, Math.min(100, T.n*100/base)) + '%"></i></span><span class="l">броней</span></div>'
       + '<div class="fs"><span class="n">' + fmt(T.pax) + '</span><span class="t"><i style="width:' + Math.max(3, Math.min(100, T.pax*100/Math.max(base, T.pax))) + '%"></i></span><span class="l">гостей</span></div></div>';
     h += '<div class="lms">' + ks.map(k => { const m = by[k], L = LR[k] || 0;
       return '<div class="lm"><div class="lm-top"><span class="lm-m">' + RUc(k) + '</span><span class="lm-e">' + thb(m.com) + '</span></div>'
         + '<div class="lm-bar"><i style="width:' + Math.round(m.com*100/mx) + '%"></i></div>'
-        + '<div class="lm-s">' + (L ? fmt(L) + ' заявок · ' : '') + m.n + ' ' + plural(m.n,['бронь','брони','броней']) + ' · ' + m.pax + ' ' + plural(m.pax,['гость','гостя','гостей']) + '</div></div>'; }).join('')
-      + '</div>' + (T.L ? '' : '<p class="lc-note">Заявки из CRM появятся здесь скоро.</p>') + '</section>';
+        + '<div class="lm-s">' + (L ? fmt(L) + ' ' + plural(L,['лид','лида','лидов']) + ' · ' : '') + (DL && DL[k] != null ? fmt(DL[k]) + ' ' + plural(DL[k],['сделка','сделки','сделок']) + ' · ' : '') + m.n + ' ' + plural(m.n,['бронь','брони','броней']) + ' · ' + m.pax + ' ' + plural(m.pax,['гость','гостя','гостей']) + '</div></div>'; }).join('')
+      + '</div>' + weeksHtml()
+      + (T.L ? '' : '<p class="lc-note">Лиды: бот не подключён.</p>')
+      + (!DL && FN.note ? '<p class="lc-note">' + esc(FN.note) + '.</p>' : '')
+      + (T.L ? '<p class="lc-note">Лиды — люди, которые написали вашему боту слово или комментарий (по данным бота' + (FN.upd ? ', обновлено ' + dShort(FN.upd) : '') + '). Конверсия лид → бронь: ' + (pct(T.nL, T.L) || '0%') + '.</p>' : '')
+      + '</section>';
+    // последние 8 недель (пн–вс): лиды из бота и брони по дате продажи
+    function weeksHtml(){
+      const LD = D.leadsDaily || {}; if (!Object.keys(LD).length) return '';
+      const iso = x => x.toISOString().slice(0,10);
+      const t = new Date(today + 'T00:00:00Z'), mon = new Date(t); mon.setUTCDate(t.getUTCDate() - ((t.getUTCDay()+6)%7));
+      const W = [];
+      for (let i = 0; i < 8; i++) { const a = new Date(mon); a.setUTCDate(mon.getUTCDate() - 7*i); const b = new Date(a); b.setUTCDate(a.getUTCDate()+6); W.push({a: iso(a), b: iso(b), L: 0, hasL: false, n: 0}); }
+      Object.keys(LD).forEach(d => W.forEach(w => { if (d >= w.a && d <= w.b) { w.L += LD[d]||0; w.hasL = true; } }));
+      rows.forEach(r => { if (r.x && !(r.com > 0)) return; const d = r.bd || r.ed || ''; W.forEach(w => { if (d >= w.a && d <= w.b) w.n++; }); });
+      const dd = s => s.slice(8,10) + '.' + s.slice(5,7);
+      return '<div class="tbl-wrap" style="margin-top:12px"><table><thead><tr><th>Неделя</th><th class="r">Лиды</th><th class="r">Брони</th><th class="r">Лид → бронь</th></tr></thead><tbody>'
+        + W.map(w => '<tr><td>' + dd(w.a) + '–' + dd(w.b) + (w.b >= today ? ' <span class="hint">идёт</span>' : '') + '</td><td class="r">' + (w.hasL ? fmt(w.L) : '—') + '</td><td class="r">' + w.n + '</td><td class="r">' + (w.L ? pct(w.n, w.L) : '—') + '</td></tr>').join('')
+        + '</tbody></table></div>';
+    }
     document.getElementById('leads').innerHTML = h;
   }
   function renderPays(){
