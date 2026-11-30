@@ -1111,12 +1111,20 @@ function renderCabinet(D){
       const carry = Object.keys(months).filter(k => k < selMonth).reduce((a,k) => a + months[k].com - months[k].plan, 0)
         - Object.keys(D.payouts||{}).filter(k => k < selMonth).reduce((a,k) => a + paidOf(k), 0);
       const due = earned + carry - p;
-      kpis = [
+      // У должника (Дуо) заработок — по дате продажи в расчёте вверху; вкладка месяца — только его экскурсии, не начисление (30.11.2026)
+      const mr = rows.filter(r => r.mk === selMonth && !r.x), nDone = mr.filter(r => r.done).length;
+      // октябрь и раньше — до черты, там обычные подписи; с месяца earnFrom заработок считается в блоке 30/70
+      kpis = (D.plan && selMonth >= (D.plan.earnFrom||'').slice(0,7)) ? [
+        {cls:'lead', l:'Экскурсии · ' + nm, v:thb(m.com), s: 'уже засчитаны в заработок месяца продажи — см. расчёт вверху'},
+        {l:'Прошли / впереди', v: nDone + ' / ' + (mr.length - nDone), s: plural(mr.length,['бронь','брони','броней']) + ' по дате экскурсии'},
+      ] : [
         {cls:'lead', l:'Начислено · ' + nm, v:thb(earned), s: 'по прошедшим экскурсиям'},
         {l:'В пути', v: m.plan > 0 ? '≈ ' + thb(m.plan) : '—', s: m.plan > 0 ? 'начислим после экскурсий' : 'все экскурсии прошли'},
+      ];
+      kpis.push(
         {l:'Гостей', v:String(m.pax), s: m.n + ' ' + plural(m.n,['бронь','брони','броней'])},
         {l:'Выплачено', v: p ? thb(p) : '—', s: D.plan ? 'сколько можно взять — в расчёте вверху' : hasPay ? ((due < 0 ? 'выдано сверх ' : 'к выплате ') + thb(Math.abs(due)) + (Math.abs(carry) >= 1 ? ' · с учётом ' + (carry < 0 ? 'аванса ' : 'остатка ') + thb(Math.abs(carry)) + ' за прошлые месяцы' : '')) : 'выплаты пока не отмечены'}
-      ];
+      );
     }
   document.getElementById('kpis').innerHTML = kpis.map(k=>`<div class="kpi ${k.cls||''}"><span class="l">${k.l}</span><span class="v">${k.v}</span><span class="s">${k.s}</span></div>`).join('');
   }
