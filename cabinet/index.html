@@ -402,6 +402,10 @@ body.has-disc{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
   <div id="head" hidden></div>
   <section class="kpis" id="mkpis" aria-label="Итоги"></section>
   <p class="hint" id="mladder" hidden></p>
+  <section class="sec" id="mholds-sec" data-tab="Выплаты" hidden>
+    <div class="sec-head"><h2>Удержания</h2><span class="hint">Вычтены из «К выплате»</span></div>
+    <div id="mholds"></div>
+  </section>
   <section class="sec" id="mhold-sec" data-tab="Выплаты" hidden>
     <div class="sec-head"><h2>Удержание долга</h2></div>
     <div id="mhold"></div>
@@ -670,7 +674,7 @@ function renderManager(D){
   const PR = D.period, GEN = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
   const pl = (a, b) => b ? (a.slice(5,7) === b.slice(5,7) ? (+a.slice(8)) + '–' + (+b.slice(8)) + ' ' + GEN[+b.slice(5,7)-1] : (+a.slice(8)) + ' ' + GEN[+a.slice(5,7)-1] + ' – ' + (+b.slice(8)) + ' ' + GEN[+b.slice(5,7)-1]) : (+a.slice(8)) + ' ' + GEN[+a.slice(5,7)-1];
   const kp = [
-    {cls:'lead', l: T.due < 0 ? 'Выдано сверх заработанного' : 'К выплате', v: thb(Math.abs(T.due)), s: (T.due > 0 && PR && PR.dueDate ? 'выплатим ' + pl(PR.dueDate) + '. ' : '') + (PR && PR.closedTo ? 'за всё до ' + pl(PR.closedTo) + ': ' : '') + 'начислено ' + thb(T.gross) + ' − выплачено ' + thb(T.paid) + (D.hold ? ' − удержано ' + thb(D.hold.held) : '')},
+    {cls:'lead', l: T.due < 0 ? 'Выдано сверх заработанного' : 'К выплате', v: thb(Math.abs(T.due)), s: (T.due > 0 && PR && PR.dueDate ? 'выплатим ' + pl(PR.dueDate) + '. ' : '') + (PR && PR.closedTo ? 'за всё до ' + pl(PR.closedTo) + ': ' : '') + 'начислено ' + thb(T.gross) + ' − выплачено ' + thb(T.paid) + (D.hold ? ' − удержано ' + thb(D.hold.held) : '') + (T.held ? ' − удержания ' + thb(T.held) : '')},
     PR && PR.openFrom ? {l:'Копится до выплаты ' + pl(PR.payDate), v: thb(PR.open), s:'за ' + pl(PR.openFrom, PR.openTo) + (PR.openPaid > 0 ? ': начислено ' + thb(PR.openAccrued) + ', уже выплачено ' + thb(PR.openPaid) + '. Здесь только остаток' : ': сумма не входит в «К выплате», пока период не закончится')} : {l:'Остаток прошлого месяца', v: thb(T.prev), s:'начислено минус выплачено на конец прошлого месяца'},
     {l:'Начислено · ' + RU_M[+curK.slice(5)-1], v: thb(cm.accrued), s: cm.plan ? 'по продажам месяца; ещё ≈ ' + thb(cm.plan) + ' в пути' : 'по продажам месяца'},
     {l:'В пути', v: planAll ? '≈ ' + thb(planAll) : '—', s: 'проданное до 01.11, туры впереди'}
@@ -681,17 +685,23 @@ function renderManager(D){
     const L = D.ladder[curK] || (curK < '2026-12' ? {n:0, rate:10, next:0, toNext:0, before:'2026-12'} : {n:0, rate:10, next:12, toNext:81});
     const el = document.getElementById('mladder');
     el.hidden = false;
-    el.innerHTML = 'Продано в ' + GEN[+curK.slice(5)-1].replace(/я$/,'е').replace(/а$/,'е') + ': <b>' + L.n + ' ' + plural(L.n,['бронь','брони','броней']) + '</b>, ставка <b>' + L.rate + '%</b>'
-      + (L.before ? ', лестница с ' + GEN[+L.before.slice(5)-1] : L.next ? ' · до ' + L.next + '% ещё ' + L.toNext + ' ' + plural(L.toNext,['бронь','брони','броней']) : ' — максимальная')
-      + '. Комиссия начисляется с даты продажи; ставка месяца действует на все его продажи.';
+    el.innerHTML = 'Продано в ' + GEN[+curK.slice(5)-1].replace(/я$/,'е').replace(/а$/,'е') + ': <b>' + L.n + ' ' + plural(L.n,['бронь','брони','броней']) + '</b>' + (L.before ? ', ставка <b>10%</b>, лестница с ' + GEN[+L.before.slice(5)-1] : ', новые брони идут по <b>' + L.rate + '%</b>')
+      + (L.before ? '' : L.next ? ' · до ' + L.next + '% ещё ' + L.toNext + ' ' + plural(L.toNext,['бронь','брони','броней']) : ' — максимальная')
+      + '. Комиссия начисляется с даты продажи' + (L.before ? '.' : '; брони с 1-й по 80-ю — 10%, с 81-й по 150-ю — 12%, со 151-й — 15%.');
     // полоска лестницы 0 → 81 (12%) → 151 (15%) и прогноз на конец месяца по нынешнему темпу
     const d = +D.today.slice(8,10), dim = new Date(+curK.slice(0,4), +curK.slice(5,7), 0).getDate();
     const fc = d ? Math.round(L.n / d * dim) : L.n, top = Math.max(151, L.n, fc);
     const rateOf = n => n >= 151 ? 15 : n >= 81 ? 12 : 10;
     el.innerHTML += '<span style="display:block;margin-top:10px">' + barHtml(L.n, top) + '</span>'
       + '<span style="display:flex;justify-content:space-between;font-size:12px;margin-top:4px"><span>0 · 10%</span><span>81 · 12%</span><span>151 · 15%</span></span>'
-      + (d < dim ? '<span style="display:block;margin-top:6px">Прогноз: при таком темпе к концу месяца ≈ <b>' + fc + ' ' + plural(fc,['бронь','брони','броней']) + '</b>' + (L.before ? '' : ' — ставка <b>' + rateOf(fc) + '%</b>') + '.</span>' : '');
+      + (d < dim ? '<span style="display:block;margin-top:6px">Прогноз: при таком темпе к концу месяца ≈ <b>' + fc + ' ' + plural(fc,['бронь','брони','броней']) + '</b>' + (L.before ? '' : ' — новые брони по <b>' + rateOf(fc) + '%</b>') + '.</span>' : '');
   })();
+  if ((D.holds || []).length) {
+    document.getElementById('mholds-sec').hidden = false;
+    document.getElementById('mholds').innerHTML = '<div class="tbl-wrap"><table><thead><tr><th>Месяц</th><th>Причина</th><th class="r">Сумма, ฿</th></tr></thead><tbody>'
+      + D.holds.map(h => '<tr><td>' + mLabel(h.k) + '</td><td>' + esc(h.reason || '—') + '</td><td class="r"><b>−' + fmt(h.amount) + '</b></td></tr>').join('')
+      + '</tbody></table></div>';
+  }
   if (D.hold) {
     document.getElementById('mhold-sec').hidden = false;
     document.getElementById('mhold').innerHTML = '<div class="kpis"><div class="kpi"><span class="l">Долг</span><span class="v">' + thb(D.hold.debt) + '</span><span class="s">выдано ранее</span></div>'
