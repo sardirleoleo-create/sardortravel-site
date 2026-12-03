@@ -664,6 +664,16 @@ window.CANCEL_TYPE = { "jetski": "jetski", "phi-phi-2day": "twoday", "five-pearl
      ["Ao Po · James Bond & Phang Nga Bay — James Bond Island, Koh Panyee floating village, caves, cliffs and lagoons. Full day", "Ao Po · Hong islands, Krabi — Koh Kudu, Pak Bia, Monkey Island, Hong Island, Lao Landing lagoon, swimming and snorkelling. 09:00–17:00", "Ao Po · Yao Noi & Yao Yai — bays and beaches, the white Laem Haad sandbar. Full day, priced for your date", "Chalong · Coral Island — beach, swimming, snorkelling. Half day", "Chalong · Racha Yai & Coral Island — snorkelling at Racha Yai, Siam Bay, Coral Island on the way back. Full day", "Chalong · Sunset tour — Promthep Cape, Nai Harn, sunset at Black Rock. Starts around 17:00"],
      ["The whole boat for your group", "Thai-style lunch (except the sunset tour)", "Fruit and water"]], { unit: BOAT2 });
 
+  tour("mantra-spa", "mantra-spa", ["phangnga"], ["jungle"],
+    ["Mantra Forest Spa", "Пханг-Нга", "Полдня", "Горячие онсены в джунглях",
+     "Тропический лесной спа-комплекс в Пханг-Нге: 16 горячих онсенов и бассейнов с цветами, грязью, кофе, чаем и куркумой, ледяная купель, джакузи, сауны, пещера с водопадом и озеро с лотосами. Трансфер из отеля, полотенце и вода включены.",
+     ["Утренний заезд 09:30–14:30 или дневной 15:00–20:00", "Трансфер из отеля, время выезда зависит от района", "16 онсенов и бассейнов с добавками: цветы, грязь, кофе, чай, куркума", "Ледяная купель, джакузи и сауны", "Пещера с водопадом", "Озеро с лотосами и лодками, смотровые площадки, кафе", "Трансфер обратно в отель"],
+     ["Трансфер из отеля и обратно", "Входной билет", "Полотенце", "Вода"]],
+    ["Mantra Forest Spa", "Phang Nga", "Half day", "Hot onsens in the jungle",
+     "A tropical forest spa in Phang Nga: 16 hot onsens and pools with flowers, mud, coffee, tea and turmeric, an ice plunge, jacuzzi, saunas, a waterfall cave and a lotus lake. Hotel transfer, towel and water included.",
+     ["Morning session 09:30–14:30 or afternoon 15:00–20:00", "Hotel transfer, pick-up time depends on your area", "16 onsens and pools with flowers, mud, coffee, tea, turmeric", "Ice plunge, jacuzzi and saunas", "Waterfall cave", "Lotus lake with boats, viewpoints, café", "Transfer back to the hotel"],
+     ["Hotel transfer both ways", "Entry ticket", "Towel", "Water"]], { kidAge: "4–10" });
+
   ["krabi-phi-phi", "krabi-hong", "krabi-4-islands", "yona-morning", "yona-evening"].forEach(function (id) { var t = window.TOURS.filter(function (z) { return z.id === id; })[0]; if (t) t.kidAge = ""; });
   /* ---------- ЦЕНЫ (CRM) ---------- */
   Object.assign(window.PRICES, {
@@ -690,6 +700,7 @@ window.CANCEL_TYPE = { "jetski": "jetski", "phi-phi-2day": "twoday", "five-pearl
     "yona-morning": [Object.assign(P("Kids Pass", "Kids Pass", 1500), { x: 1 }), P("Morning Pass", "Morning Pass", 3000), P("Утро с депозитом 4000 (половина — на бар)", "Morning with 4,000 deposit (half for the bar)", 4000)],
     "yona-evening": [P("Regular Pass", "Regular Pass", 4000), P("Зоны (лежак, дейбед, VIP) — от 10 000 за зону", "Zones (lounger, daybed, VIP) — from 10,000 per zone", 10000)],
     "khaolak-safari": [P("Стандарт", "Standard", 2150, 1950)],
+    "mantra-spa": [P("Утренний заезд 09:30–14:30", "Morning session 09:30–14:30", 2050, 1750), P("Дневной заезд 15:00–20:00", "Afternoon session 15:00–20:00", 2050, 1750)],
     "elephants-mantra": [P("Со смотровой Самет Нангше", "With Samet Nangshe viewpoint", 3650, 3250), P("Со стеклянным мостом", "With glass bridge", 4250, 3950)],
     "sunrise-adventure": [P("Смотровая Самет Нангше", "Samet Nangshe viewpoint", 2700, 2400), P("Стеклянный мост Skywalk", "Skywalk glass bridge", 3100, 2800)],
     "khaosok-2day": [P("Standard · стандартные бунгало", "Standard · standard bungalows", 5200, 4700), P("Standard · капсулы", "Standard · capsules", 5800, 5300), P("Deluxe · бунгало", "Deluxe · bungalows", 7100, 6600), P("Deluxe · новые бунгало", "Deluxe · new bungalows", 7300, 6800)],
@@ -747,7 +758,7 @@ window.CANCEL_TYPE = { "jetski": "jetski", "phi-phi-2day": "twoday", "five-pearl
     "krabi-phi-phi": null, "krabi-hong": null, "krabi-4-islands": null,
     "jetski-tsa": "tsa", "jetski-kb": null, "jetski-pattaya": null,
     "yona-morning": "yona", "yona-evening": "yona",
-    "khaolak-safari": "day", "elephants-mantra": "day", "sunrise-adventure": "day", "khaosok-2day": "twoday",
+    "khaolak-safari": "day", "elephants-mantra": "day", "mantra-spa": "day", "sunrise-adventure": "day", "khaosok-2day": "twoday",
     "carnival-magic": "day", "fantasea": "day",
     "hanuman-world": null, "erawan-zipline": null, "paraglide": null, "plane-flight": "plane",
     "bangkok-1day": "nonref", "kuala-lumpur": "nonref", "singapore": "nonref", "angkor": "nonref", "kl-singapore": "nonref", "longtail-private": null
@@ -771,6 +782,7 @@ window.CANCEL_TYPE = { "jetski": "jetski", "phi-phi-2day": "twoday", "five-pearl
       "kl-singapore": ["Младенец (до 2 лет) — 6 600 ฿", "Паспорт действителен не менее 6 месяцев", "При визе Таиланда нужен re-entry permit — 2 000 ฿"],
       "angkor": ["Младенец (до 2 лет) — 5 100 ฿", "Паспорт действителен не менее 6 месяцев", "При визе Таиланда нужен re-entry permit — до 2 000 ฿"],
       "khaosok-2day": ["Вторая слоновья программа — доплата 300 ฿"],
+      "mantra-spa": ["Дети до 4 лет — бесплатно"],
       "jetski-tsa": ["Страховка гидроцикла — 1 000 ฿ на пирсе, по желанию"]
     },
     en: {
@@ -789,6 +801,7 @@ window.CANCEL_TYPE = { "jetski": "jetski", "phi-phi-2day": "twoday", "five-pearl
       "kl-singapore": ["Infant (under 2) — 6,600 ฿", "Passport valid for at least 6 months", "With a Thai visa you need a re-entry permit — 2,000 ฿"],
       "angkor": ["Infant (under 2) — 5,100 ฿", "Passport valid for at least 6 months", "With a Thai visa you need a re-entry permit — up to 2,000 ฿"],
       "khaosok-2day": ["A second elephant programme — 300 ฿ extra"],
+      "mantra-spa": ["Children under 4 — free"],
       "jetski-tsa": ["Jet ski insurance — 1,000 ฿ at the pier, optional"]
     }
   };
