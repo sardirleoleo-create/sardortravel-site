@@ -1104,15 +1104,22 @@ function renderCabinet(D){
   const curK = today.slice(0,7);
   const prevK = (()=>{let [y,m]=curK.split('-').map(Number); m--; if(!m){m=12;y--;} return y+'-'+String(m).padStart(2,'0');})();
   const cur = months[curK] || {com:0,n:0};
+  // Платим 4-го числа за прошлый месяц (Сардор 06.12.2026): «К выплате» — только закрытые месяцы, текущий — отдельной плиткой
+  const nextK = (()=>{let [y,m]=curK.split('-').map(Number); m++; if(m>12){m=1;y++;} return y+'-'+String(m).padStart(2,'0');})();
+  const payDay = '04.' + nextK.slice(5);
+  const earnedClosed = rows.reduce((s,r) => s + (r.done && r.mk <= prevK ? r.com||0 : 0), 0);
+  const dueClosed = earnedClosed - paidTotal;
+  const prevName = RU_M[+prevK.slice(5)-1], curName = RU_M[+curK.slice(5)-1];
+  const curDone = (cur.com||0) - (cur.plan||0);
 
   const hasPay = !D.plan;   // у должников (правило 30/70) «к выплате» считает блок расчёта вверху, старую плашку не показываем
   function renderKpis(){
     let kpis;
     if (selMonth === 'all') {
     kpis = [
-    hasPay ? {cls:'lead', l: due < 0 ? 'Аванс сверх начисленного' : 'К выплате', v:thb(Math.abs(due)), s:'начислено ' + thb(tot.earned) + ' − выплачено ' + thb(paidTotal)} : {cls:'lead', l:'Туры · ' + RU_M[+curK.slice(5)-1], v:thb(cur.com), s: cur.n + ' ' + plural(cur.n,['бронь','брони','броней']) + ' · по дате тура, не по дате продажи'},
+    hasPay ? {cls:'lead', l: dueClosed < 0 ? 'Аванс сверх начисленного' : 'К выплате', v:thb(Math.abs(dueClosed)), s:'выплата 4-го числа за ' + prevName + ' · начислено по ' + prevName + ' включительно ' + thb(earnedClosed) + ' − выплачено ' + thb(paidTotal)} : {cls:'lead', l:'Туры · ' + RU_M[+curK.slice(5)-1], v:thb(cur.com), s: cur.n + ' ' + plural(cur.n,['бронь','брони','броней']) + ' · по дате тура, не по дате продажи'},
     {l: D.plan ? 'Туры впереди' : 'В пути', v:'≈ '+thb(tot.plan), s: (function(n){return n + ' ' + plural(n,['бронь','брони','броней']) + (D.plan ? ' впереди — уже засчитаны в расчёте по дате продажи' : ' впереди — начислим после экскурсии');})(rows.filter(r=>!r.done).length)},
-    hasPay ? {l:'Этот месяц', v:thb(cur.com - (cur.plan||0)), s: (cur.plan ? 'ещё ≈ ' + thb(cur.plan) + ' в пути' : cur.n + ' ' + plural(cur.n,['бронь','брони','броней']))} : {l:'Прошлый месяц', v:thb((months[prevK]||{com:0}).com), s: RU_M[+prevK.slice(5)-1]},
+    hasPay ? {l: curName[0].toUpperCase() + curName.slice(1), v:thb(curDone), s: 'выплата ' + payDay + (cur.plan ? ' · ещё ≈ ' + thb(cur.plan) + ' в пути' : '')} : {l:'Прошлый месяц', v:thb((months[prevK]||{com:0}).com), s: RU_M[+prevK.slice(5)-1]},
     {l:'Всего начислено', v:thb(tot.earned), s: rows.filter(r=>r.done).length + ' ' + plural(rows.filter(r=>r.done).length,['бронь','брони','броней']) + ' прошли'}
   ];
     } else {
@@ -1133,7 +1140,7 @@ function renderCabinet(D){
       ];
       kpis.push(
         {l:'Гостей', v:String(m.pax), s: m.n + ' ' + plural(m.n,['бронь','брони','броней'])},
-        {l:'Выплачено', v: p ? thb(p) : '—', s: D.plan ? 'сколько можно взять — в расчёте вверху' : hasPay ? ((due < 0 ? 'выдано сверх ' : 'к выплате ') + thb(Math.abs(due)) + (Math.abs(carry) >= 1 ? ' · с учётом ' + (carry < 0 ? 'аванса ' : 'остатка ') + thb(Math.abs(carry)) + ' за прошлые месяцы' : '')) : 'выплаты пока не отмечены'}
+        {l:'Выплачено', v: p ? thb(p) : '—', s: D.plan ? 'сколько можно взять — в расчёте вверху' : hasPay ? (selMonth >= curK ? 'выплата ' + payDay : (due < 0 ? 'выдано сверх ' : 'к выплате ') + thb(Math.abs(due)) + (Math.abs(carry) >= 1 ? ' · с учётом ' + (carry < 0 ? 'аванса ' : 'остатка ') + thb(Math.abs(carry)) + ' за прошлые месяцы' : '')) : 'выплаты пока не отмечены'}
       );
     }
   document.getElementById('kpis').innerHTML = kpis.map(k=>`<div class="kpi ${k.cls||''}"><span class="l">${k.l}</span><span class="v">${k.v}</span><span class="s">${k.s}</span></div>`).join('');
