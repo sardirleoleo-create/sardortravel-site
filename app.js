@@ -147,7 +147,7 @@
       rafting: ['Рафтинг — с 7 лет или рост от 110 см'],
       avatar: ['Рафтинг — с 7 лет или рост от 110 см', 'Квадроцикл за рулём — с 17 лет, пассажиром — с 7 лет'],
       diving: ['Без сертификата — до 12 м', 'Дети до 8 лет — до 2 м, с 12 лет — полноценное погружение', 'Нельзя беременным и детям до 1 года'],
-      similan: ['Дети до 3 лет не допускаются', 'С осторожностью: старше 60 лет и при хронических заболеваниях']
+      similan: ['Дети до 3 лет не допускаются']
     },
     en: {
       jetski: ['Passengers from age 5', 'Driving yourself from age 17', 'Price per jet ski: up to 2 adults + 1 child under 10, total weight up to 200 kg', 'Not allowed during pregnancy'],
@@ -155,11 +155,16 @@
       rafting: ['Rafting from age 7 or height 110 cm+'],
       avatar: ['Rafting from age 7 or height 110 cm+', 'ATV driver from 17, passenger from 7'],
       diving: ['Without certification — down to 12 m', 'Children under 8 — down to 2 m; from 12 — full dive', 'Not allowed during pregnancy or for children under 1'],
-      similan: ['Children under 3 are not allowed', 'Take care if over 60 or with chronic conditions']
+      similan: ['Children under 3 are not allowed']
     }
   };
 
   if (window.LIMITS_EXTRA) ['ru', 'en'].forEach(function (lg) { Object.keys(window.LIMITS_EXTRA[lg]).forEach(function (k) { LIMITS[lg][k] = (LIMITS[lg][k] || []).concat(window.LIMITS_EXTRA[lg][k]); }); });
+  var SEA_LIMITS = {
+    ru: ['Не рекомендуется беременным, детям до 2 лет, при нарушениях вестибулярного аппарата, заболеваниях позвоночника и бронхиальной астме', 'Страховка оформляется гостям до 60 лет', '60–70 лет — участие на свой страх и риск: страховка может не действовать', 'Старше 70 лет — бронирование недоступно'],
+    en: ['Not recommended during pregnancy, for children under 2, or with vestibular disorders, spinal conditions or bronchial asthma', 'Insurance is provided for guests under 60', 'Aged 60–70 — at your own risk: insurance may not apply', 'Over 70 — booking is not available']
+  };
+  (window.TOURS || []).forEach(function (t) { if ((t.cats || []).indexOf('sea') < 0 || /^yona-/.test(t.id)) return; ['ru', 'en'].forEach(function (lg) { LIMITS[lg][t.id] = (LIMITS[lg][t.id] || []).concat(SEA_LIMITS[lg]); }); });
   /* ---------- helpers ---------- */
   function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
   function getLang() {
