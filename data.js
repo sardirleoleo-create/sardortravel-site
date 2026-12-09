@@ -813,7 +813,7 @@ window.TOURS.forEach(function (t) { var p = (window.PRICES[t.id] || []).filter(f
 /* счётчики отзывов из чата по экскурсиям (обновляются при выгрузке reviews.json) */
 window.EVENTS = [
   { city: "phuket", id: "vse-nashi-fest", date: "2027-01-02", time: "20:00", venue: "Lotus Arena Phuket", from: 700, img: "ev-vse-nashi",
-    url: "https://lotusarena.com/events/110-----phuket?ref=sardor_x6wfravn",
+    url: "https://lotusarena.com/events/110--2007--2-----phuket?ref=8_56ufrgtv",
     ru: { title: "Все наши фест: 5sta Family", sub: "Большая дискотека «Легендарный 2007-й»: «Я буду твоей малышкой», «Вместе мы» и другие хиты" },
     en: { title: "Vse Nashi Fest: 5sta Family", sub: "A big \"Legendary 2007\" disco with 5sta Family's greatest hits" } },
   { city: "phuket", id: "guf", date: "2027-01-07", time: "20:00", venue: "Lotus Arena Phuket", from: 1200, img: "ev-guf",
@@ -829,9 +829,9 @@ window.EVENTS = [
     ru: { title: "Артемий Лебедев · выпуск 782", sub: "Вторая съёмка в тот же вечер: «Самые честные новости» и «Ответошная» со зрителями" },
     en: { title: "Artemy Lebedev · episode 782", sub: "Second taping the same evening: \"The Most Honest News\" and Q&A with the audience" } },
   { city: "phuket", id: "lotus-grand-opening", date: "2026-12-27", time: "18:00", venue: "Lotus Arena Phuket", from: 800, img: "ev-grand-opening",
-    url: "https://lotusarena.com/events/90-grand-opening--phuket?ref=sardor_u3b3b3sn",
-    ru: { title: "Grand Opening Lotus Arena", sub: "Открытие арены. Хедлайнер — Инстасамка, остальных артистов объявят позже" },
-    en: { title: "Grand Opening Lotus Arena", sub: "Arena opening. Headliner — Instasamka, more artists to be announced" } },
+    url: "https://lotusarena.com/events/90-grand-opening-instasamka-avg-secret-gues?ref=8_fed6kucs",
+    ru: { title: "Grand Opening Lotus Arena", sub: "Открытие арены: Инстасамка, A.V.G и секретный гость" },
+    en: { title: "Grand Opening Lotus Arena", sub: "Arena opening: Instasamka, A.V.G and a secret guest" } },
   { city: "phuket", id: "poshlaya-molly", date: "2027-01-14", time: "18:00", venue: "Lotus Arena Phuket", from: 1200, img: "ev-molly",
     url: "https://lotusarena.com/events/95----phuket?ref=sardor_bb5f2ncp",
     ru: { title: "Пошлая Молли", sub: "Тур к 10-летию группы: главные хиты и редкие треки" },
