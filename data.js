@@ -812,6 +812,22 @@ window.TOURS.forEach(function (t) { var p = (window.PRICES[t.id] || []).filter(f
 
 /* счётчики отзывов из чата по экскурсиям (обновляются при выгрузке reviews.json) */
 window.EVENTS = [
+  { city: "phuket", id: "nashi-90-00", date: "2027-01-01", time: "20:00", venue: "Lotus Arena Phuket", from: 700, img: "ev-90-00",
+    url: "https://lotusarena.com/events/119--90--00--1-----phuket?ref=8_eaj3dazm",
+    ru: { title: "Все наши фест: Наши 90-е и 00-е", sub: "Новогодняя дискотека: Kraski (Оксана Ковалевская), Пропаганда, Богдан Титомир" },
+    en: { title: "Vse Nashi Fest: Our 90s & 00s", sub: "New Year disco: Kraski (Oksana Kovalevskaya), Propaganda, Bogdan Titomir" } },
+  { city: "pattaya", id: "grand-opening-pattaya", date: "2026-12-26", time: "17:00", venue: "Lotus Arena Pattaya", from: 1200, img: "ev-grand-opening-pattaya",
+    url: "https://lotusarena.com/events/87-grand-opening-instasamka-avg-secret-gues?ref=8_pudh99q9",
+    ru: { title: "Grand Opening Lotus Arena", sub: "Открытие арены в Паттайе: Инстасамка, A.V.G и секретный гость" },
+    en: { title: "Grand Opening Lotus Arena", sub: "Arena opening in Pattaya: Instasamka, A.V.G and a secret guest" } },
+  { city: "pattaya", id: "nashi-90-00-pattaya", date: "2027-01-07", time: "20:00", venue: "Lotus Arena Pattaya", from: 700, img: "ev-90-00-pattaya",
+    url: "https://lotusarena.com/events/118--90--00--1-----pattaya?ref=8_sgscsg4u",
+    ru: { title: "Все наши фест: Наши 90-е и 00-е", sub: "Новогодняя дискотека: Kraski (Оксана Ковалевская), Пропаганда, Богдан Титомир" },
+    en: { title: "Vse Nashi Fest: Our 90s & 00s", sub: "New Year disco: Kraski (Oksana Kovalevskaya), Propaganda, Bogdan Titomir" } },
+  { city: "pattaya", id: "vse-nashi-fest-pattaya", date: "2027-01-08", time: "20:00", venue: "Lotus Arena Pattaya", from: 700, img: "ev-vse-nashi-pattaya",
+    url: "https://lotusarena.com/events/109--2007--2-----pattaya?ref=8_ytxn9rjf",
+    ru: { title: "Все наши фест: 5sta Family", sub: "Большая дискотека «Легендарный 2007-й»: «Я буду твоей малышкой», «Вместе мы» и другие хиты" },
+    en: { title: "Vse Nashi Fest: 5sta Family", sub: "A big \"Legendary 2007\" disco with 5sta Family's greatest hits" } },
   { city: "phuket", id: "vse-nashi-fest", date: "2027-01-02", time: "20:00", venue: "Lotus Arena Phuket", from: 700, img: "ev-vse-nashi",
     url: "https://lotusarena.com/events/110--2007--2-----phuket?ref=8_56ufrgtv",
     ru: { title: "Все наши фест: 5sta Family", sub: "Большая дискотека «Легендарный 2007-й»: «Я буду твоей малышкой», «Вместе мы» и другие хиты" },
