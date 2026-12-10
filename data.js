@@ -674,6 +674,16 @@ window.CANCEL_TYPE = { "jetski": "jetski", "phi-phi-2day": "twoday", "five-pearl
      ["Morning session 09:30–14:30 or afternoon 15:00–20:00", "Hotel transfer, pick-up time depends on your area", "16 onsens and pools with flowers, mud, coffee, tea, turmeric", "Ice plunge, jacuzzi and saunas", "Waterfall cave", "Lotus lake with boats, viewpoints, café", "Transfer back to the hotel"],
      ["Hotel transfer both ways", "Entry ticket", "Towel", "Water"]], { kidAge: "4–10" });
 
+  tour("hype-yacht-party", "hype-yacht-party", ["phiphi", "phuket"], ["sea"],
+    ["Яхт-пати Hype", "Пхи-Пхи · Майя Бэй", "1 день", "Яхта, диджей и закат",
+     "Вечеринка на 55-футовой яхте: максимум 20 гостей, диджей, снорклинг в Майя Бэй, лагуна Пхи-Пхи Ле, пляж обезьян и закат в открытом море под DJ-сет.",
+     ["10:30 — сбор в Royal Phuket Marina (трансфер из отеля включён)", "11:00 — выход из марины, welcome drink", "13:00 — снорклинг в Майя Бэй", "13:30 — обед на борту", "14:30 — пляж Майя Бэй", "15:30 — лагуна Пхи-Пхи Ле", "16:15 — пляж обезьян", "17:00 — закат под DJ-сет", "19:00 — возвращение в марину"],
+     ["Трансфер по Пхукету", "Welcome drink и бокал игристого", "Безалкогольные напитки, обед, фрукты", "Шезлонги и полотенца", "Маски, трубки и жилеты", "Диджей", "Сбор нацпарка и страховка", "Душ и раздевалка"]],
+    ["Hype Yacht Party", "Phi Phi · Maya Bay", "1 day", "Yacht, DJ and sunset",
+     "A party on a 55-ft yacht: max 20 guests, a DJ, snorkelling at Maya Bay, the Phi Phi Leh lagoon, Monkey Beach and a sunset DJ set at sea.",
+     ["10:30 — meet at Royal Phuket Marina (hotel transfer included)", "11:00 — leave the marina, welcome drink", "13:00 — snorkelling at Maya Bay", "13:30 — lunch on board", "14:30 — Maya Beach", "15:30 — Phi Phi Leh lagoon", "16:15 — Monkey Beach", "17:00 — sunset DJ set", "19:00 — back at the marina"],
+     ["Transfer within Phuket", "Welcome drink and a glass of sparkling wine", "Soft drinks, lunch, fruit", "Sunbeds and towels", "Snorkel gear and life vests", "DJ", "National park fee and insurance", "Shower and changing room"]], { kidAge: "" });
+
   ["krabi-phi-phi", "krabi-hong", "krabi-4-islands", "yona-morning", "yona-evening"].forEach(function (id) { var t = window.TOURS.filter(function (z) { return z.id === id; })[0]; if (t) t.kidAge = ""; });
   /* ---------- ЦЕНЫ (CRM) ---------- */
   Object.assign(window.PRICES, {
@@ -700,6 +710,7 @@ window.CANCEL_TYPE = { "jetski": "jetski", "phi-phi-2day": "twoday", "five-pearl
     "yona-morning": [Object.assign(P("Kids Pass", "Kids Pass", 1500), { x: 1 }), P("Morning Pass", "Morning Pass", 3000), P("Утро с депозитом 4000 (половина — на бар)", "Morning with 4,000 deposit (half for the bar)", 4000)],
     "yona-evening": [P("Regular Pass", "Regular Pass", 4000), P("Зоны (лежак, дейбед, VIP) — от 10 000 за зону", "Zones (lounger, daybed, VIP) — from 10,000 per zone", 10000)],
     "khaolak-safari": [P("Стандарт", "Standard", 2150, 1950)],
+    "hype-yacht-party": [P("Билет на яхту", "Yacht ticket", 8500, 8500)],
     "mantra-spa": [P("Утренний заезд 09:30–14:30", "Morning session 09:30–14:30", 2050, 1750), P("Дневной заезд 15:00–20:00", "Afternoon session 15:00–20:00", 2050, 1750)],
     "elephants-mantra": [P("Со смотровой Самет Нангше", "With Samet Nangshe viewpoint", 3650, 3250), P("Со стеклянным мостом", "With glass bridge", 4250, 3950)],
     "sunrise-adventure": [P("Смотровая Самет Нангше", "Samet Nangshe viewpoint", 2700, 2400), P("Стеклянный мост Skywalk", "Skywalk glass bridge", 3100, 2800)],
@@ -758,7 +769,7 @@ window.CANCEL_TYPE = { "jetski": "jetski", "phi-phi-2day": "twoday", "five-pearl
     "krabi-phi-phi": null, "krabi-hong": null, "krabi-4-islands": null,
     "jetski-tsa": "tsa", "jetski-kb": null, "jetski-pattaya": null,
     "yona-morning": "yona", "yona-evening": "yona",
-    "khaolak-safari": "day", "elephants-mantra": "day", "mantra-spa": "day", "sunrise-adventure": "day", "khaosok-2day": "twoday",
+    "khaolak-safari": "day", "elephants-mantra": "day", "mantra-spa": "day", "hype-yacht-party": "day", "sunrise-adventure": "day", "khaosok-2day": "twoday",
     "carnival-magic": "day", "fantasea": "day",
     "hanuman-world": null, "erawan-zipline": null, "paraglide": null, "plane-flight": "plane",
     "bangkok-1day": "nonref", "kuala-lumpur": "nonref", "singapore": "nonref", "angkor": "nonref", "kl-singapore": "nonref", "longtail-private": null
@@ -783,6 +794,7 @@ window.CANCEL_TYPE = { "jetski": "jetski", "phi-phi-2day": "twoday", "five-pearl
       "angkor": ["Младенец (до 2 лет) — 5 100 ฿", "Паспорт действителен не менее 6 месяцев", "При визе Таиланда нужен re-entry permit — до 2 000 ฿"],
       "khaosok-2day": ["Вторая слоновья программа — доплата 300 ฿"],
       "mantra-spa": ["Дети до 4 лет — бесплатно"],
+      "hype-yacht-party": ["Выходы по вторникам, четвергам и субботам, сезон 15 ноября – 16 апреля", "Дети — по цене взрослого", "Алкоголь не включён — бар на борту", "Каюта на двоих: VIP +4 000 ฿, Master Suite с диваном +5 000 ฿", "Своя еда и напитки запрещены", "Прыжки с яхты запрещены"],
       "jetski-tsa": ["Страховка гидроцикла — 1 000 ฿ на пирсе, по желанию"]
     },
     en: {
@@ -802,6 +814,7 @@ window.CANCEL_TYPE = { "jetski": "jetski", "phi-phi-2day": "twoday", "five-pearl
       "angkor": ["Infant (under 2) — 5,100 ฿", "Passport valid for at least 6 months", "With a Thai visa you need a re-entry permit — up to 2,000 ฿"],
       "khaosok-2day": ["A second elephant programme — 300 ฿ extra"],
       "mantra-spa": ["Children under 4 — free"],
+      "hype-yacht-party": ["Sails on Tuesdays, Thursdays and Saturdays, season 15 Nov – 16 Apr", "Children pay the adult price", "Alcohol not included — bar on board", "Cabin for two: VIP +4,000 ฿, Master Suite with sofa +5,000 ฿", "No outside food or drinks", "No jumping off the yacht"],
       "jetski-tsa": ["Jet ski insurance — 1,000 ฿ at the pier, optional"]
     }
   };
