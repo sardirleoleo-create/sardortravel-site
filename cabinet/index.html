@@ -771,12 +771,14 @@ function renderHead(D){
   const octAcc = octLive != null ? Math.round(octLive) : S.octEarned;
   const deptN = H.dept.filter(a => a.k >= H.since).reduce((s,a) => s + a.nd + a.np, 0);
   const left = cm.end != null ? cm.end : cm.diff;   // >0 — можно взять (с остатком прошлых месяцев), <0 — минус в следующую зарплату
+  const A = P.adv, can = P.canTake != null ? P.canTake : Math.max(left, 0);   // A — аванс двумя частями (до 04.01): можно взять чуть раньше, чем минус станет 0
+  const showCan = can > 0 || left >= 0;
   let html = '<section class="hero"><span class="hero-l">Ты заработал с ' + dShort(H.since + '-01') + '.' + H.since.slice(2,4) + '</span>'
     + '<span class="hero-v">' + thb(octAcc + earnedAfter) + '</span>'
     + '<span class="hero-s">Доля руководителя отдела. Растёт с каждой продажей твоей команды.</span></section>';
   html += '<div class="hsum">'
     + '<div><span>За ' + mName(cm.k) + '</span><b class="good">' + thb(cm.earned) + '</b></div>'
-    + '<div><span>' + (left >= 0 ? 'Можно взять' : 'Взято наперёд') + '</span><b class="' + (left >= 0 ? 'good' : 'warn') + '">' + thb(Math.abs(left)) + '</b></div>'
+    + '<div><span>' + (showCan ? 'Можно взять' : 'Взято наперёд') + '</span><b class="' + (showCan ? 'good' : 'warn') + '">' + thb(showCan ? can : -left) + '</b></div>'
     + '<div><span>Броней отдела</span><b>' + fmt(deptN) + '</b></div>'
     + '</div>';
   const repaid = P.months.reduce((s,m) => s + m.toDebt, 0);
@@ -795,7 +797,10 @@ function renderHead(D){
   if (cm.carryIn) b += ln('Минус с прошлого месяца', minus(-cm.carryIn), {sub:'отмена брони или взял больше'});
   cm.taken.forEach(t => { b += ln(esc(t.what), t.amount >= 0 ? minus(t.amount) : plus(-t.amount), {sub: dShort(t.date)}); });
   if (!cm.taken.length) b += ln('Пока ничего не брал', thb(0), {cls:'small mute'});
-  b += ln(left >= 0 ? 'Заработано и можно взять' : 'Взято наперёд — так нельзя, вычтем из следующего расчёта', thb(Math.abs(left)), {cls:'total'});
+  if (A && left < 0) {
+    b += ln('Взято наперёд', thb(-left), {sub:'аванс ' + thb(A.total) + ' вычитаем двумя частями: ' + thb(A.half) + ' — ' + dShort(A.first) + ', ' + thb(A.half) + ' — ' + dShort(A.until) + '. В долг не переносим'});
+    b += ln('Можно взять сейчас', thb(can), {cls:'total', sub: can > 0 ? '' : 'появится, когда твои 70% вырастут ещё на ' + thb(-left - A.half)});
+  } else b += ln(left >= 0 ? (A ? 'Можно взять сейчас' : 'Заработано и можно взять') : 'Взято наперёд — так нельзя, вычтем из следующего расчёта', thb(left >= 0 ? can : -left), {cls:'total'});
   html += card('1. Этот месяц', 'всё, что Сардор даёт или платит за тебя, вычитается отсюда', b);
   // 2. Продажи отдела
   const dr = H.dept.slice().reverse();
