@@ -684,6 +684,16 @@ window.CANCEL_TYPE = { "jetski": "jetski", "phi-phi-2day": "twoday", "five-pearl
      ["10:30 — meet at Royal Phuket Marina (hotel transfer included)", "11:00 — leave the marina, welcome drink", "13:00 — snorkelling at Maya Bay", "13:30 — lunch on board", "14:30 — Maya Beach", "15:30 — Phi Phi Leh lagoon", "16:15 — Monkey Beach", "17:00 — sunset DJ set", "19:00 — back at the marina"],
      ["Transfer within Phuket", "Welcome drink and a glass of sparkling wine", "Soft drinks, lunch, fruit", "Sunbeds and towels", "Snorkel gear and life vests", "DJ", "National park fee and insurance", "Shower and changing room"]], { kidAge: "" });
 
+  tour("similan-sunset", "similan", ["similan"], ["sea"],
+    ["Симиланы на закате + кормление слонов", "Симиланы", "1 день", "Острова, закат и слоны",
+     "Симиланские острова с поздним выходом: остров №4, снорклинг на коралловых рифах, Парусный камень на острове №8 после ухода основных групп, а вечером ужин на закате с вином и кормление слонов.",
+     ["07:00–08:00 — трансфер из отеля, время зависит от района", "09:00 — лёгкий завтрак на пляже, имбирный чай от укачивания", "09:45 — выход в море", "11:30 — остров №4: белый песок и бирюзовая вода, обед-шведский стол", "13:30 — снорклинг на коралловых рифах", "14:30 — остров №8, Парусный камень: купание, пляж и смотровая", "16:00 — отправление с Симилан", "18:00 — ужин на закате с вином, горячими напитками и мороженым, кормление слонов", "19:00 — возвращение в отели"],
+     ["Трансфер из отеля и обратно", "Гид и билеты в нацпарк", "Маска, трубка, полотенце, коврик, ласты и жилеты", "Завтрак, обед-шведский стол и ужин на закате", "Вино за ужином (для взрослых), напитки и фрукты на борту", "Корзинка для кормления слонов", "Страховка"]],
+    ["Sunset Similans + Elephant Feeding", "Similan", "1 day", "Islands, sunset and elephants",
+     "The Similan Islands on a later schedule: island No. 4, snorkelling over coral reefs, Sail Rock on island No. 8 after most groups have left, then a sunset dinner with wine and elephant feeding.",
+     ["07:00–08:00 — hotel pick-up, time depends on your area", "09:00 — light breakfast on the beach, ginger tea against seasickness", "09:45 — boat departs", "11:30 — island No. 4: white sand, turquoise water, buffet lunch", "13:30 — snorkelling over coral reefs", "14:30 — island No. 8, Sail Rock: swimming, beach and viewpoint", "16:00 — leave the Similans", "18:00 — sunset dinner with wine, hot drinks and ice cream, elephant feeding", "19:00 — back to hotels"],
+     ["Hotel transfer both ways", "Guide and national park tickets", "Mask, snorkel, towel, mat, fins and life vests", "Breakfast, buffet lunch and sunset dinner", "Wine at dinner (adults), drinks and fruit on board", "Elephant-feeding basket", "Insurance"]], { kidAge: "до 9" });
+
   ["krabi-phi-phi", "krabi-hong", "krabi-4-islands", "yona-morning", "yona-evening"].forEach(function (id) { var t = window.TOURS.filter(function (z) { return z.id === id; })[0]; if (t) t.kidAge = ""; });
   /* ---------- ЦЕНЫ (CRM) ---------- */
   Object.assign(window.PRICES, {
@@ -710,6 +720,7 @@ window.CANCEL_TYPE = { "jetski": "jetski", "phi-phi-2day": "twoday", "five-pearl
     "yona-morning": [Object.assign(P("Kids Pass", "Kids Pass", 1500), { x: 1 }), P("Morning Pass", "Morning Pass", 3000), P("Утро с депозитом 4000 (половина — на бар)", "Morning with 4,000 deposit (half for the bar)", 4000)],
     "yona-evening": [P("Regular Pass", "Regular Pass", 4000), P("Зоны (лежак, дейбед, VIP) — от 10 000 за зону", "Zones (lounger, daybed, VIP) — from 10,000 per zone", 10000)],
     "khaolak-safari": [P("Стандарт", "Standard", 2150, 1950)],
+    "similan-sunset": [P("Билет", "Ticket", 3650, 3350)],
     "hype-yacht-party": [P("Билет на яхту", "Yacht ticket", 8500, 8500)],
     "mantra-spa": [P("Утренний заезд 09:30–14:30", "Morning session 09:30–14:30", 2050, 1750), P("Дневной заезд 15:00–20:00", "Afternoon session 15:00–20:00", 2050, 1750)],
     "elephants-mantra": [P("Со смотровой Самет Нангше", "With Samet Nangshe viewpoint", 3650, 3250), P("Со стеклянным мостом", "With glass bridge", 4250, 3950)],
@@ -769,7 +780,7 @@ window.CANCEL_TYPE = { "jetski": "jetski", "phi-phi-2day": "twoday", "five-pearl
     "krabi-phi-phi": null, "krabi-hong": null, "krabi-4-islands": null,
     "jetski-tsa": "tsa", "jetski-kb": null, "jetski-pattaya": null,
     "yona-morning": "yona", "yona-evening": "yona",
-    "khaolak-safari": "day", "elephants-mantra": "day", "mantra-spa": "day", "hype-yacht-party": "day", "sunrise-adventure": "day", "khaosok-2day": "twoday",
+    "khaolak-safari": "day", "elephants-mantra": "day", "mantra-spa": "day", "hype-yacht-party": "day", "similan-sunset": "similan", "sunrise-adventure": "day", "khaosok-2day": "twoday",
     "carnival-magic": "day", "fantasea": "day",
     "hanuman-world": null, "erawan-zipline": null, "paraglide": null, "plane-flight": "plane",
     "bangkok-1day": "nonref", "kuala-lumpur": "nonref", "singapore": "nonref", "angkor": "nonref", "kl-singapore": "nonref", "longtail-private": null
@@ -794,6 +805,7 @@ window.CANCEL_TYPE = { "jetski": "jetski", "phi-phi-2day": "twoday", "five-pearl
       "angkor": ["Младенец (до 2 лет) — 5 100 ฿", "Паспорт действителен не менее 6 месяцев", "При визе Таиланда нужен re-entry permit — до 2 000 ฿"],
       "khaosok-2day": ["Вторая слоновья программа — доплата 300 ฿"],
       "mantra-spa": ["Дети до 4 лет — бесплатно"],
+      "similan-sunset": ["Выходы по вторникам, четвергам и субботам", "Симиланы закрыты с 15 мая по октябрь", "Дети с 10 лет — по цене взрослого"],
       "hype-yacht-party": ["Выходы по вторникам, четвергам и субботам, сезон 15 ноября – 16 апреля", "Дети — по цене взрослого", "Алкоголь не включён — бар на борту", "Каюта на двоих: VIP +4 000 ฿, Master Suite с диваном +5 000 ฿", "Своя еда и напитки запрещены", "Прыжки с яхты запрещены"],
       "jetski-tsa": ["Страховка гидроцикла — 1 000 ฿ на пирсе, по желанию"]
     },
@@ -814,6 +826,7 @@ window.CANCEL_TYPE = { "jetski": "jetski", "phi-phi-2day": "twoday", "five-pearl
       "angkor": ["Infant (under 2) — 5,100 ฿", "Passport valid for at least 6 months", "With a Thai visa you need a re-entry permit — up to 2,000 ฿"],
       "khaosok-2day": ["A second elephant programme — 300 ฿ extra"],
       "mantra-spa": ["Children under 4 — free"],
+      "similan-sunset": ["Runs on Tuesdays, Thursdays and Saturdays", "The Similans are closed from 15 May to October", "Children 10+ pay the adult price"],
       "hype-yacht-party": ["Sails on Tuesdays, Thursdays and Saturdays, season 15 Nov – 16 Apr", "Children pay the adult price", "Alcohol not included — bar on board", "Cabin for two: VIP +4,000 ฿, Master Suite with sofa +5,000 ฿", "No outside food or drinks", "No jumping off the yacht"],
       "jetski-tsa": ["Jet ski insurance — 1,000 ฿ at the pier, optional"]
     }
