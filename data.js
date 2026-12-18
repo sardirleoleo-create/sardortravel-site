@@ -684,7 +684,7 @@ window.CANCEL_TYPE = { "jetski": "jetski", "phi-phi-2day": "twoday", "five-pearl
      ["10:30 — meet at Royal Phuket Marina (hotel transfer included)", "11:00 — leave the marina, welcome drink", "13:00 — snorkelling at Maya Bay", "13:30 — lunch on board", "14:30 — Maya Beach", "15:30 — Phi Phi Leh lagoon", "16:15 — Monkey Beach", "17:00 — sunset DJ set", "19:00 — back at the marina"],
      ["Transfer within Phuket", "Welcome drink and a glass of sparkling wine", "Soft drinks, lunch, fruit", "Sunbeds and towels", "Snorkel gear and life vests", "DJ", "National park fee and insurance", "Shower and changing room"]], { kidAge: "" });
 
-  tour("similan-sunset", "similan", ["similan"], ["sea"],
+  tour("similan-sunset", "similan-sunset", ["similan"], ["sea"],
     ["Симиланы на закате + кормление слонов", "Симиланы", "1 день", "Острова, закат и слоны",
      "Симиланские острова с поздним выходом: остров №4, снорклинг на коралловых рифах, Парусный камень на острове №8 после ухода основных групп, а вечером ужин на закате с вином и кормление слонов.",
      ["07:00–08:00 — трансфер из отеля, время зависит от района", "09:00 — лёгкий завтрак на пляже, имбирный чай от укачивания", "09:45 — выход в море", "11:30 — остров №4: белый песок и бирюзовая вода, обед-шведский стол", "13:30 — снорклинг на коралловых рифах", "14:30 — остров №8, Парусный камень: купание, пляж и смотровая", "16:00 — отправление с Симилан", "18:00 — ужин на закате с вином, горячими напитками и мороженым, кормление слонов", "19:00 — возвращение в отели"],
