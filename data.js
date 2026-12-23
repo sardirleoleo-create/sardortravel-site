@@ -247,15 +247,15 @@ window.PRICES = {
   "early-phi-phi":[{ ru: "Standard", en: "Standard", a: 2800, c: 2500 }, { ru: "Comfort+", en: "Comfort+", a: 3000, c: 2700 }],
   "avatar":       [{ ru: "Стандарт", en: "Standard", a: 3450, c: 3150 }],
   "similan":      [{ ru: "Standard", en: "Standard", a: 3300, c: 3000 }, { ru: "Comfort+", en: "Comfort+", a: 3400, c: 3100 }],
-  "sunrise":      [{ ru: "Стандарт", en: "Standard", a: 2100, c: 1800 }, { ru: "Комфорт", en: "Comfort", a: 2300, c: 2000 }],
-  "phi-phi-2day": [{ ru: "Standard · Enhanced Room", en: "Standard · Enhanced Room", a: 4950, c: 4450 }, { ru: "Standard · Standard Room", en: "Standard · Standard Room", a: 5000, c: 4500 }, { ru: "Standard · Superior Room", en: "Standard · Superior Room", a: 5500, c: 5000 }, { ru: "Comfort+ · Enhanced Room", en: "Comfort+ · Enhanced Room", a: 5250, c: 4750 }, { ru: "Comfort+ · Standard Room", en: "Comfort+ · Standard Room", a: 5300, c: 4800 }, { ru: "Comfort+ · Superior Room", en: "Comfort+ · Superior Room", a: 5800, c: 5300 }],
-  "five-pearls":  [{ ru: "Standard · Enhanced Room", en: "Standard · Enhanced Room", a: 5950, c: 5450 }, { ru: "Standard · Standard Room", en: "Standard · Standard Room", a: 6000, c: 5500 }, { ru: "Standard · Superior Room", en: "Standard · Superior Room", a: 6500, c: 6000 }, { ru: "Comfort+ · Enhanced Room", en: "Comfort+ · Enhanced Room", a: 6250, c: 5750 }, { ru: "Comfort+ · Standard Room", en: "Comfort+ · Standard Room", a: 6300, c: 5800 }, { ru: "Comfort+ · Superior Room", en: "Comfort+ · Superior Room", a: 6800, c: 6300 }],
+  "sunrise":      [{ ru: "Стандарт", en: "Standard", a: 2100, c: 1800 }, { ru: "Комфорт", en: "Comfort", a: 2400, c: 2100 }],
+  "phi-phi-2day": [{ ru: "Standard · Enhanced Room", en: "Standard · Enhanced Room", a: 5350, c: 4850 }, { ru: "Standard · Standard Room", en: "Standard · Standard Room", a: 5200, c: 4700 }, { ru: "Standard · Superior Room", en: "Standard · Superior Room", a: 6100, c: 5600 }, { ru: "Comfort+ · Enhanced Room", en: "Comfort+ · Enhanced Room", a: 5650, c: 5150 }, { ru: "Comfort+ · Standard Room", en: "Comfort+ · Standard Room", a: 5500, c: 5000 }, { ru: "Comfort+ · Superior Room", en: "Comfort+ · Superior Room", a: 6400, c: 5900 }],
+  "five-pearls":  [{ ru: "Standard · Enhanced Room", en: "Standard · Enhanced Room", a: 6350, c: 5850 }, { ru: "Standard · Standard Room", en: "Standard · Standard Room", a: 6200, c: 5700 }, { ru: "Standard · Superior Room", en: "Standard · Superior Room", a: 7100, c: 6600 }, { ru: "Comfort+ · Enhanced Room", en: "Comfort+ · Enhanced Room", a: 6650, c: 6150 }, { ru: "Comfort+ · Standard Room", en: "Comfort+ · Standard Room", a: 6500, c: 6000 }, { ru: "Comfort+ · Superior Room", en: "Comfort+ · Superior Room", a: 7400, c: 6900 }],
   "plankton":     [{ ru: "Смотровая Самет + белый храм", en: "Samet viewpoint + White Temple", a: 3050, c: 2750 }, { ru: "Смотровая Самет + горячие источники", en: "Samet viewpoint + hot springs", a: 3350, c: 3050 }, { ru: "Стеклянный мост + белый храм", en: "Glass bridge + White Temple", a: 3450, c: 3150 }, { ru: "Стеклянный мост + горячие источники", en: "Glass bridge + hot springs", a: 3750, c: 3450 }],
   "phuket":       [{ ru: "Стандарт", en: "Standard", a: 1650, c: 1550 }],
   "rafting":      [{ ru: "Стандарт", en: "Standard", a: 2050, c: 1850 }],
   "rafting-atv":  [{ ru: "Стандарт", en: "Standard", a: 2550, c: 2350 }],
   "phangnga":     [{ ru: "Без стеклянного моста", en: "Without glass bridge", a: 2550, c: 2250 }, { ru: "Со стеклянным мостом", en: "With glass bridge", a: 3150, c: 2850 }],
-  "cheowlan":     [{ ru: "1 день", en: "1 day", a: 3100, c: 2700 }]
+  "cheowlan":     [{ ru: "1 день", en: "1 day", a: 3100, c: 2800 }]
 };
 
 /* Условия отмены — из шаблона CRM «Условия отмены и переноса операторов BTC, Phuket Jetski Club…» */
@@ -303,7 +303,7 @@ window.CANCEL_TYPE = { "jetski": "jetski", "phi-phi-2day": "twoday", "five-pearl
     "fishing": [P("Рыбак", "Angler", 3000), P("Без рыбалки (сопровождающий)", "Non-angler (companion)", 2700)],
     "diving": [P("Без сертификата", "Non-certified", 4700), P("С сертификатом", "Certified diver", 5300), Object.assign(P("Сопровождающий без погружений", "Companion (no diving)", 3500), { x: 1 })],
     "early-krabi": [P("Стандарт", "Standard", 3200, 2800)],
-    "cheowlan": [P("1 день", "1 day", 3100, 2700)]
+    "cheowlan": [P("1 день", "1 day", 3100, 2800)]
   });
   ["fishing", "diving"].forEach(function (id) { var t = window.TOURS.filter(function (z) { return z.id === id; })[0]; if (t) t.unit = PERSON; });
   var ek = window.TOURS.filter(function (t) { return t.id === "early-krabi"; })[0]; if (ek) ek.kidAge = "3–11";
@@ -698,7 +698,7 @@ window.CANCEL_TYPE = { "jetski": "jetski", "phi-phi-2day": "twoday", "five-pearl
   /* ---------- ЦЕНЫ (CRM) ---------- */
   Object.assign(window.PRICES, {
     "eleven-islands": [P("Standard", "Standard", 4700, 4400), P("Comfort+", "Comfort+", 4900, 4600)],
-    "four-pearls": [P("Standard · Enhanced Room", "Standard · Enhanced Room", 5550, 5050), P("Comfort+ · Superior Room", "Comfort+ · Superior Room", 6400, 5900)],
+    "four-pearls": [P("Standard · Enhanced Room", "Standard · Enhanced Room", 5950, 5450), P("Standard · Standard Room", "Standard · Standard Room", 5800, 5300), P("Standard · Superior Room", "Standard · Superior Room", 6700, 6200), P("Comfort+ · Enhanced Room", "Comfort+ · Enhanced Room", 6250, 5750), P("Comfort+ · Standard Room", "Comfort+ · Standard Room", 6100, 5600), P("Comfort+ · Superior Room", "Comfort+ · Superior Room", 7000, 6500)],
     "maiton-catamaran": [P("Comfort+", "Comfort+", 3300, 3000)],
     "phi-phi-bamboo-cat": [P("Стандарт", "Standard", 3000, 2800)],
     "phi-phi-rang-yai-fishing": [P("Standard", "Standard", 2800, 2500), P("Comfort+", "Comfort+", 3000, 2700)],
@@ -714,16 +714,16 @@ window.CANCEL_TYPE = { "jetski": "jetski", "phi-phi-2day": "twoday", "five-pearl
     "krabi-phi-phi": [P("Стандарт", "Standard", 3500, 2900)],
     "krabi-hong": [P("Стандарт", "Standard", 2700, 2100)],
     "krabi-4-islands": [P("Стандарт", "Standard", 2200, 1600)],
-    "jetski-tsa": [P("Sea-Doo GTX PRO 130, 4 часа", "Sea-Doo GTX PRO 130, 4 hours", 7900)],
+    "jetski-tsa": [P("Sea-Doo GTX PRO 130, 4 часа", "Sea-Doo GTX PRO 130, 4 hours", 8500)],
     "jetski-kb": [P("Yamaha, 1 человек", "Yamaha, 1 rider", 6000), P("Yamaha, 2 человека", "Yamaha, 2 riders", 6500), P("Sea-Doo", "Sea-Doo", 7500)],
-    "jetski-pattaya": [P("2 часа", "2 hours", 6300), P("4 часа (юг или север)", "4 hours (south or north)", 8300)],
+    "jetski-pattaya": [P("2 часа", "2 hours", 6500), P("4 часа (юг или север)", "4 hours (south or north)", 8900)],
     "yona-morning": [Object.assign(P("Kids Pass", "Kids Pass", 1500), { x: 1 }), P("Morning Pass", "Morning Pass", 3000), P("Утро с депозитом 4000 (половина — на бар)", "Morning with 4,000 deposit (half for the bar)", 4000)],
     "yona-evening": [P("Regular Pass", "Regular Pass", 4000), P("Зоны (лежак, дейбед, VIP) — от 10 000 за зону", "Zones (lounger, daybed, VIP) — from 10,000 per zone", 10000)],
-    "khaolak-safari": [P("Стандарт", "Standard", 2150, 1950)],
+    "khaolak-safari": [P("Стандарт", "Standard", 2200, 2000)],
     "similan-sunset": [P("Билет", "Ticket", 3650, 3350)],
     "hype-yacht-party": [P("Билет на яхту", "Yacht ticket", 8500, 8500)],
     "mantra-spa": [P("Утренний заезд 09:30–14:30", "Morning session 09:30–14:30", 2050, 1750), P("Дневной заезд 15:00–20:00", "Afternoon session 15:00–20:00", 2050, 1750)],
-    "elephants-mantra": [P("Со смотровой Самет Нангше", "With Samet Nangshe viewpoint", 3650, 3250), P("Со стеклянным мостом", "With glass bridge", 4250, 3950)],
+    "elephants-mantra": [P("Со смотровой Самет Нангше", "With Samet Nangshe viewpoint", 3850, 3550), P("Со стеклянным мостом", "With glass bridge", 4250, 3950)],
     "sunrise-adventure": [P("Смотровая Самет Нангше", "Samet Nangshe viewpoint", 2700, 2400), P("Стеклянный мост Skywalk", "Skywalk glass bridge", 3100, 2800)],
     "khaosok-2day": [P("Standard · стандартные бунгало", "Standard · standard bungalows", 5200, 4700), P("Standard · капсулы", "Standard · capsules", 5800, 5300), P("Deluxe · бунгало", "Deluxe · bungalows", 7100, 6600), P("Deluxe · новые бунгало", "Deluxe · new bungalows", 7300, 6800)],
     "carnival-magic": [P("Standard", "Standard", 2350, 2350), P("Standard + ужин", "Standard + dinner", 2550, 2450), P("Royal", "Royal", 2600, 2600), P("Royal + ужин", "Royal + dinner", 2800, 2700)],
@@ -734,7 +734,7 @@ window.CANCEL_TYPE = { "jetski": "jetski", "phi-phi-2day": "twoday", "five-pearl
     "plane-flight": [P("2 места · 10 мин", "2 seats · 10 min", 4500), P("2 места · 15 мин", "2 seats · 15 min", 5500), P("2 места · 20 мин", "2 seats · 20 min", 6500), P("2 места · 30 мин", "2 seats · 30 min", 7500), P("2 места · 45 мин", "2 seats · 45 min", 10000), P("2 места · 60 мин", "2 seats · 60 min", 13000), P("4 места · 10 мин", "4 seats · 10 min", 7500), P("4 места · 15 мин", "4 seats · 15 min", 8500), P("4 места · 20 мин", "4 seats · 20 min", 9500), P("4 места · 30 мин", "4 seats · 30 min", 11500), P("4 места · 45 мин", "4 seats · 45 min", 16000), P("4 места · 60 мин", "4 seats · 60 min", 18500)],
     "bangkok-1day": [P("Стандарт", "Standard", 11800, 11800)],
     "kuala-lumpur": [P("Стандарт (номер на двоих)", "Standard (twin share)", 16850), P("Одноместное размещение", "Single occupancy", 18700)],
-    "singapore": [P("Стандарт (номер на двоих)", "Standard (twin share)", 23800), P("Одноместное размещение", "Single occupancy", 26450)],
+    "singapore": [P("Стандарт (номер на двоих)", "Standard (twin share)", 23900), P("Одноместное размещение", "Single occupancy", 26450)],
     "angkor": [P("Стандарт (номер на двоих)", "Standard (twin share)", 21700), P("Одноместное размещение", "Single occupancy", 23300)],
     "longtail-private": [P("Коралловый остров (полдня)", "Coral Island (half day)", 8800), P("Закатный тур", "Sunset tour", 11500), P("Рача Яй и Коралловый остров", "Racha Yai & Coral Island", 15500), P("Джеймс Бонд и залив Пханг-Нга", "James Bond & Phang Nga Bay", 16900), P("Острова Хонг, Краби", "Hong islands, Krabi", 18200)],
     "kl-singapore": [P("Стандарт (номер на двоих)", "Standard (twin share)", 37950), P("Одноместное размещение", "Single occupancy", 42450)]
@@ -799,7 +799,7 @@ window.CANCEL_TYPE = { "jetski": "jetski", "phi-phi-2day": "twoday", "five-pearl
       "paraglide": ["Параплан — до 100 кг, мотопараплан — до 120 кг", "Только закрытая обувь — в шлёпанцах к полёту не допустят"],
       "bangkok-1day": ["Младенец (до 2 лет) — 6 000 ฿"],
       "kuala-lumpur": ["Младенец (до 2 лет) — 4 600 ฿", "При визе Таиланда нужен re-entry permit — 2 000 ฿"],
-      "singapore": ["Младенец (до 2 лет) — 5 100 ฿", "При визе Таиланда нужен re-entry permit — 2 000 ฿"],
+      "singapore": ["Младенец (до 2 лет) — 5 600 ฿", "При визе Таиланда нужен re-entry permit — 2 000 ฿"],
       "longtail-private": ["Цена за лодку на 2 человек; для большей группы цену уточнит менеджер", "Яо Ной и Яо Яй — цену менеджер посчитает под вашу дату", "Трансфер до пирса не включён"],
       "kl-singapore": ["Младенец (до 2 лет) — 6 600 ฿", "Паспорт действителен не менее 6 месяцев", "При визе Таиланда нужен re-entry permit — 2 000 ฿"],
       "angkor": ["Младенец (до 2 лет) — 5 100 ฿", "Паспорт действителен не менее 6 месяцев", "При визе Таиланда нужен re-entry permit — до 2 000 ฿"],
@@ -820,7 +820,7 @@ window.CANCEL_TYPE = { "jetski": "jetski", "phi-phi-2day": "twoday", "five-pearl
       "paraglide": ["Paragliding up to 100 kg, paramotor up to 120 kg", "Closed shoes only — no flip-flops"],
       "bangkok-1day": ["Infant (under 2) — 6,000 ฿"],
       "kuala-lumpur": ["Infant (under 2) — 4,600 ฿", "With a Thai visa you need a re-entry permit — 2,000 ฿"],
-      "singapore": ["Infant (under 2) — 5,100 ฿", "With a Thai visa you need a re-entry permit — 2,000 ฿"],
+      "singapore": ["Infant (under 2) — 5,600 ฿", "With a Thai visa you need a re-entry permit — 2,000 ฿"],
       "longtail-private": ["Price is per boat for 2 people; for a larger group the manager will quote", "Yao Noi & Yao Yai — the manager quotes for your date", "Transfer to the pier not included"],
       "kl-singapore": ["Infant (under 2) — 6,600 ฿", "Passport valid for at least 6 months", "With a Thai visa you need a re-entry permit — 2,000 ฿"],
       "angkor": ["Infant (under 2) — 5,100 ฿", "Passport valid for at least 6 months", "With a Thai visa you need a re-entry permit — up to 2,000 ฿"],

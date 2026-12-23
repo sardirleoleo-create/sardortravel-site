@@ -145,7 +145,7 @@
       jetski: ['Пассажиром — с 5 лет', 'Самостоятельно за рулём — с 17 лет', 'Цена за гидроцикл: до 2 взрослых + 1 ребёнок до 10 лет, общий вес до 200 кг', 'Беременным нельзя'],
       'rafting-atv': ['Рафтинг — с 7 лет или рост от 110 см', 'Квадроцикл за рулём — с 17 лет, пассажиром — с 7 лет'],
       rafting: ['Рафтинг — с 7 лет или рост от 110 см'],
-      avatar: ['Рафтинг — с 7 лет или рост от 110 см', 'Квадроцикл за рулём — с 17 лет, пассажиром — с 7 лет'],
+      avatar: ['Квадроцикл за рулём — с 17 лет, пассажиром — с 7 лет'],
       diving: ['Без сертификата — до 12 м', 'Дети до 8 лет — до 2 м, с 12 лет — полноценное погружение', 'Нельзя беременным и детям до 1 года'],
       similan: ['Дети до 3 лет не допускаются']
     },
@@ -153,7 +153,7 @@
       jetski: ['Passengers from age 5', 'Driving yourself from age 17', 'Price per jet ski: up to 2 adults + 1 child under 10, total weight up to 200 kg', 'Not allowed during pregnancy'],
       'rafting-atv': ['Rafting from age 7 or height 110 cm+', 'ATV driver from 17, passenger from 7'],
       rafting: ['Rafting from age 7 or height 110 cm+'],
-      avatar: ['Rafting from age 7 or height 110 cm+', 'ATV driver from 17, passenger from 7'],
+      avatar: ['ATV driver from 17, passenger from 7'],
       diving: ['Without certification — down to 12 m', 'Children under 8 — down to 2 m; from 12 — full dive', 'Not allowed during pregnancy or for children under 1'],
       similan: ['Children under 3 are not allowed']
     }
