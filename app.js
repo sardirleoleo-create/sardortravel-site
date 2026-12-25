@@ -189,6 +189,7 @@
      шлёт — так не накрутить переходы; CRM не ответила — ничего не меняется (метка, #p_, выбор чата — как раньше) ---------- */
   var OPEN_URL = 'https://sardb.alexai.company/api/v1/public/link-open', OPEN_KEY = 'booking_utm_open', OPEN_DAYS = 30;
   var BOT_UA = /bot|crawl|spider|slurp|preview|headless|lighthouse|facebookexternalhit/i;
+  /* проверка: tests/site_link_open_e2e.py в репозитории CRM (#13291) */
   function utmOpen(code) {
     try {
       if (window.top !== window.self) return;
