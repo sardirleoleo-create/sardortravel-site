@@ -167,12 +167,11 @@
   (window.TOURS || []).forEach(function (t) { if ((t.cats || []).indexOf('sea') < 0 || /^yona-/.test(t.id)) return; ['ru', 'en'].forEach(function (lg) { LIMITS[lg][t.id] = (LIMITS[lg][t.id] || []).concat(SEA_LIMITS[lg]); }); });
   /* ---------- helpers ---------- */
   function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
+  /* язык: ?lang=ru|en (запоминается) → выбор, запомненный раньше (кнопки RU/EN) → русский; язык телефона не смотрим (#13306) */
   function getLang() {
     var q = new URLSearchParams(location.search).get('lang');
     if (q === 'ru' || q === 'en') { store('lang', q); return q; }
-    var s = store('lang'); if (s === 'ru' || s === 'en') return s;
-    var n = (navigator.language || 'ru').slice(0, 2).toLowerCase();
-    return ['ru', 'uk', 'be', 'kk', 'uz', 'ky', 'tg', 'hy', 'az', 'ka'].indexOf(n) >= 0 ? 'ru' : 'en';
+    var s = store('lang'); return s === 'en' ? 'en' : 'ru';
   }
   var lang = getLang();
   function t(k, v) { var s = (T[lang][k] != null ? T[lang][k] : T.ru[k]); if (v) Object.keys(v).forEach(function (x) { s = String(s).split('{' + x + '}').join(v[x]); }); return s; }
@@ -181,6 +180,15 @@
   function L(x) { return x[lang] || x.ru; }
   var BASE = HASH ? 'assets/' : '/assets/';
   function img(name) { return BASE + name + '.webp'; }
+  /* копии фото (#13306): tools/img_variants.py пишет в data.js IMG_W {имя: [ширина, высота]} и папки thumb/, w400/, w640/;
+     фото без записи (добавили и не прогнали скрипт) — исходник, как раньше */
+  var IMG_W = window.IMG_W || {};
+  function thumb(name) { return IMG_W[name] ? BASE + 'thumb/' + name + '.webp' : img(name); }
+  function srcset(name, sizes) {
+    var s = IMG_W[name]; if (!s || s[0] <= 400) return '';
+    var set = [400, 640].filter(function (w) { return s[0] > w; }).map(function (w) { return BASE + 'w' + w + '/' + name + '.webp ' + w + 'w'; });
+    return ' srcset="' + set.concat(img(name) + ' ' + s[0] + 'w').join(', ') + '" sizes="' + sizes + '"';
+  }
   /* ---------- партнёрская метка (?utm=xxx → #p_xxx в сообщении, как на старом сайте; CRM читает хэштег) ---------- */
   var UTM_KEY = 'booking_utm', UTM_RE = /^[a-z0-9_-]{1,64}$/i;
   var UTM_MEM = '';
@@ -233,6 +241,18 @@
     var i = text.indexOf('\n'); return i < 0 ? text + ' ' + g : text.slice(0, i) + ' ' + g + text.slice(i);
   }
   function tgUser() { var u = utmGet().toLowerCase(); return Object.prototype.hasOwnProperty.call(PARTNER_TG, u) ? PARTNER_TG[u] : TG; }
+  /* ---------- метки рекламы utm_source…utm_term (#13306): только в память браузера на 30 дней, без cookie; последний
+     переход с метками заменяет прежние. В сообщение и на страницу не попадают — их прочтут п.4 плана и Метрика.
+     Партнёрский ?utm= — выше, его не трогаем ---------- */
+  var AD_KEY = 'ad_utm', AD_DAYS = 30, AD_FIELDS = ['source', 'medium', 'campaign', 'content', 'term'], AD_RE = /^[a-z0-9а-яё._~+-]{1,100}$/i;
+  (function () {
+    try {
+      var now = Date.now(), old = store(AD_KEY), q = new URLSearchParams(location.search), got = { at: now, path: location.pathname }, n = 0;
+      if (old && !(old.at <= now && now - old.at < AD_DAYS * 864e5)) localStorage.removeItem(AD_KEY);
+      AD_FIELDS.forEach(function (f) { var v = (q.get('utm_' + f) || '').trim().replace(/\s+/g, '_'); if (AD_RE.test(v)) { got[f] = v; n++; } });
+      if (n) store(AD_KEY, got);
+    } catch (e) {}
+  })();
   // ссылки «написать», зашитые прямо в страницу (шапка, подвал): ведём туда же, куда и кнопки, и подписываем тем же ником
   function fixStaticTg() {
     var user = tgUser(); if (user === TG) return;
@@ -288,10 +308,17 @@
   }
 
   /* ---------- pieces ---------- */
-  function card(x) {
+  /* sizes карточки по месту: [компьютер и планшет, телефон]. На телефоне фото квадратное и горизонтальное режется по
+     высоте — ему нужна копия шире в w/h раз, иначе мыло (З6) */
+  var SIZES = { grid: ['(min-width:1024px) 280px, (min-width:700px) 33vw', '50vw'], two: ['(min-width:1180px) 570px, (min-width:700px) 50vw', '50vw'], rail: ['(min-width:700px) 280px', '200px'] };
+  function cardSizes(kind, name) {
+    var k = SIZES[kind] || SIZES.grid, s = IMG_W[name], r = s && s[0] > s[1] ? Math.round(s[0] / s[1] * 100) / 100 : 1;
+    return k[0] + ', ' + (r > 1 ? 'calc(' + k[1] + ' * ' + r + ')' : k[1]);
+  }
+  function card(x, kind) {
     var l = L(x), fav = isFav(x.id);
     return '<article class="card"><a class="card__link" href="' + href('/tour/' + x.id) + '">' +
-      '<div class="card__img"><img src="' + img(x.img) + '" alt="' + esc(l.name) + '" loading="lazy" width="400" height="400">' +
+      '<div class="card__img"><img src="' + img(x.img) + '"' + srcset(x.img, cardSizes(kind, x.img)) + ' alt="' + esc(l.name) + '" loading="lazy" width="400" height="400">' +
       (x.hit ? '<span class="hit">' + t('hit') + '</span>' : '') +
       '<span class="price-tag">' + t('from') + ' ' + fmt(x.price) + '</span></div>' +
       '<div class="card__body"><span class="card__title">' + esc(l.name) + '</span><span class="card__meta">' + esc(l.place) + ' · ' + esc(l.duration) + '</span>' +
@@ -332,10 +359,12 @@
   function tgMsg(m, withTour, hideDay) {
     var C = window.REVIEWS_CHAT || {}, ru = lang === 'ru', A = BASE, id = m.i, link = C.url ? C.url + '/' + id : '';
     var tr = withTour && m.k && m.k.length ? byId(m.k[0]) : null;
-    var fa = m.old ? 'rev-' + id + '-ava.webp' : 'r' + id + 'a.webp', fm = function (k) { return m.old ? 'rev-' + id + '-' + k + '.webp' : 'r' + id + '-' + k + '.webp'; };
-    var ava = m.a ? '<img class="tgm__ava" src="' + A + fa + '" alt="" width="34" height="34" loading="lazy">' : '<span class="tgm__ava" style="background:linear-gradient(' + TG_AVA[m.c || 0] + ')" aria-hidden="true">' + esc((m.l || m.n.charAt(0) || '?').toUpperCase()) + '</span>';
+    /* запасной набор (m.old — reviews.json нет): фото и аватарок гостей на сайте нет — буква вместо аватарки, без
+       альбома, ссылка «Открыть в Telegram» остаётся (#13306); m.g не трогаем — по нему отбираются отзывы главной */
+    var fa = 'r' + id + 'a.webp', fm = function (k) { return 'r' + id + '-' + k + '.webp'; };
+    var ava = m.a && !m.old ? '<img class="tgm__ava" src="' + A + fa + '" alt="" width="34" height="34" loading="lazy">' : '<span class="tgm__ava" style="background:linear-gradient(' + TG_AVA[m.c || 0] + ')" aria-hidden="true">' + esc((m.l || m.n.charAt(0) || '?').toUpperCase()) + '</span>';
     var media = '';
-    if (m.g && m.g.t && m.g.t.length) {
+    if (!m.old && m.g && m.g.t && m.g.t.length) {
       media = '<a class="tgm__album" href="' + link + '" target="_blank" rel="noopener" style="aspect-ratio:' + m.g.w + '/' + m.g.h + '" aria-label="' + (ru ? 'Фото и видео — открыть в Telegram' : 'Photos and videos — open on Telegram') + '">' + m.g.t.map(function (t, k) {
         var st = 'left:' + (t[0] / m.g.w * 100) + '%;top:' + (t[1] / m.g.h * 100) + '%;width:' + (t[2] / m.g.w * 100) + '%;height:' + (t[3] / m.g.h * 100) + '%';
         return '<span class="tgm__tile" style="' + st + '"><img src="' + A + fm(k) + '" alt="" loading="lazy">' + (t[4] ? PLAY + (t[4] !== 'v' ? '<span class="tgm__dur">' + esc(t[4]) + '</span>' : '') : '') + '</span>';
@@ -375,8 +404,9 @@
     root.querySelectorAll('[data-revs]').forEach(function (box) {
       var o = JSON.parse(box.getAttribute('data-revs'));
       loadRevs(function (all) {
-        var list = revsOf(all, o.tour), ru = lang === 'ru';
-        if (o.tour && !list.length) list = all.filter(function (m) { return !m.k || !m.k.length; });
+        /* у тура нет своих отзывов — показываем общие (без экскурсии), но числа им не даём: это не отзывы о туре (#13306) */
+        var list = revsOf(all, o.tour), own = list.length, ru = lang === 'ru';
+        if (o.tour && !own) list = all.filter(function (m) { return !m.k || !m.k.length; });
         if (o.home) { var score = function (m) { return (m.r || []).reduce(function (s, x) { return s + (parseInt(x.replace(/\D+/g, ''), 10) || 0); }, 0) + (m.a ? 2 : 0); }; list = ['jetski', 'early-phi-phi', 'similan', 'five-pearls', 'avatar', 'krabi'].map(function (tid) { return all.filter(function (m) { return m.k && m.k[0] === tid && m.n && m.g && m.x.length >= 120 && m.x.length <= 700; }).sort(function (a, b) { return score(b) - score(a); })[0]; }).filter(Boolean).slice(0, 5); }
         var per = o.per || 8, page = o.page || 1, start = o.paged ? (page - 1) * per : 0, shown = o.paged ? list.slice(start, start + per) : list.slice(0, per);
         box.innerHTML = tgList(shown, o.withTour);
@@ -394,9 +424,9 @@
           var link = function (pg) { var q = new URLSearchParams(base.toString()); if (pg > 1) q.set('p', pg); return href('/reviews', q); };
           var nums = []; for (var i = 1; i <= pages; i++) if (i === 1 || i === pages || Math.abs(i - cur) <= 2) nums.push(i); else if (nums[nums.length - 1] !== '…') nums.push('…');
           foot.innerHTML = pages > 1 ? '<nav class="pager" aria-label="' + (ru ? 'Страницы' : 'Pages') + '">' + (cur > 1 ? '<a href="' + link(cur - 1) + '" aria-label="' + (ru ? 'Назад' : 'Previous') + '">‹</a>' : '') + nums.map(function (x) { return x === '…' ? '<span>…</span>' : '<a href="' + link(x) + '"' + (x === cur ? ' aria-current="page"' : '') + '>' + x + '</a>'; }).join('') + (cur < pages ? '<a href="' + link(cur + 1) + '" aria-label="' + (ru ? 'Вперёд' : 'Next') + '">›</a>' : '') + '</nav>' : '';
-          var cnt = document.getElementById('rev-total'); if (cnt) cnt.textContent = revCount(list.length);
+          var cnt = document.getElementById('rev-total'); if (cnt && own) cnt.textContent = revCount(list.length);
         }
-        if (o.tour && !o.paged) { var c2 = document.getElementById('rev-count'); if (c2) c2.textContent = revCount(list.length); }
+        if (o.tour && !o.paged && own) { var c2 = document.getElementById('rev-count'); if (c2) c2.textContent = revCount(list.length); }
       });
     });
   }
@@ -419,11 +449,13 @@
       '<a class="tgwin__cta" href="' + C.url + '" target="_blank" rel="noopener">' + (ru ? 'Открыть чат и прочитать все отзывы' : 'Open the chat and read every review') + ' ↗</a>' +
     '</div>';
   }
+  /* число отзывов в чате (REV_CHAT_TOTAL) — только здесь: с подписью «в чате» и ссылкой на чат; на сайте их меньше (#13306) */
   function chatProof() {
     var C = window.REVIEWS_CHAT; if (!C) return '';
-    var n = C.members.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    var n = C.members.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '), rv = window.REV_CHAT_TOTAL, ru = lang === 'ru';
+    var lead = rv ? revCount(rv) + (ru ? ' в чате гостей' : ' in the guest chat') : (ru ? 'Открытый чат гостей в Telegram' : 'Open guest chat on Telegram');
     return '<a class="proof" href="' + C.url + '" target="_blank" rel="noopener">' + TG_ICON.replace('width="18" height="18"', 'width="40" height="40"') +
-      '<span><strong>' + esc(C.name) + '</strong><span>' + (lang === 'ru' ? 'Открытый чат гостей в Telegram · ' + n + ' участников. Все отзывы — там, с фото и видео.' : 'Open guest chat on Telegram · ' + n + ' members. All reviews are there, with photos and videos.') + '</span></span>' +
+      '<span><strong>' + esc(C.name) + '</strong><span>' + lead + ' · ' + (ru ? n + ' ' + plural(C.members, ['участник', 'участника', 'участников']) + '. Все отзывы — там, с фото и видео.' : n + ' members. All reviews are there, with photos and videos.') + '</span></span>' +
       '<span class="proof__btn">' + (lang === 'ru' ? 'Открыть чат' : 'Open chat') + ' ↗</span></a>';
   }
   /* на боевом сайте подгружаем настоящие сообщения из Telegram вместо текста */
@@ -445,13 +477,13 @@
     }, { rootMargin: '200px' });
     root.querySelectorAll('.revs .review[data-msg], .rail--rev .review[data-msg]').forEach(function (f) { io.observe(f); });
   }
-  function grid(list) { return '<div class="grid">' + list.map(card).join('') + '</div>'; }
-  function rail(list) { return '<div class="rail">' + list.map(card).join('') + '</div>'; }
+  function grid(list) { return '<div class="grid">' + list.map(function (x) { return card(x, 'grid'); }).join('') + '</div>'; }
+  function rail(list) { return '<div class="rail">' + list.map(function (x) { return card(x, 'rail'); }).join('') + '</div>'; }
 
   function stories(active) {
     var h = REGIONS.map(function (r) {
       var p = new URLSearchParams(); p.set('region', r.id);
-      return '<a class="story" href="' + href('/catalog', p) + '"' + (active === r.id ? ' aria-current="true"' : '') + '><span class="story__ring"><img src="' + img(r.img) + '" alt="" loading="lazy" width="64" height="64"></span>' + esc(r[lang]) + '</a>';
+      return '<a class="story" href="' + href('/catalog', p) + '"' + (active === r.id ? ' aria-current="true"' : '') + '><span class="story__ring"><img src="' + thumb(r.img) + '" alt="" width="64" height="64"></span>' + esc(r[lang]) + '</a>';
     }).join('');
     h += '<span class="story story--soon"><span class="story__ring">' + t('soon') + '</span>' + t('soon_country') + '</span>';
     return '<div class="stories" aria-label="' + t('destinations') + '">' + h + '</div>';
@@ -479,7 +511,7 @@
       '<div class="' + (page ? 'evgrid' : 'rail rail--ev') + '">' + list.map(function (e) {
       var d = e.date.split('-'), L = e[lang] || e.ru;
       return '<a class="ev" data-city="' + e.city + '" href="' + esc(e.url) + '" target="_blank" rel="noopener">' +
-        (e.img ? '<img class="ev__img" src="/assets/' + e.img + '.webp" alt="" loading="lazy">' : '<div class="ev__art"><span>' + esc(L.title) + '</span></div>') +
+        (e.img ? '<img class="ev__img" src="' + img(e.img) + '"' + srcset(e.img, '(min-width:800px) 380px, 80vw') + ' alt="" loading="lazy">' : '<div class="ev__art"><span>' + esc(L.title) + '</span></div>') +
         '<div class="ev__body"><div class="ev__date"><b>' + (+d[2]) + '</b> ' + MON[lang][+d[1] - 1] + ' ' + d[0] + ' · ' + e.time + '</div>' +
         '<h3 class="ev__t">' + esc(L.title) + '</h3><p class="ev__s">' + esc(L.sub) + '</p><p class="ev__v">' + esc(e.venue) + '</p>' +
         '<div class="ev__f"><span>' + (lang === 'ru' ? 'от ' : 'from ') + fmt(e.from) + '</span><span class="ev__b">' + (lang === 'ru' ? 'Купить билет' : 'Buy ticket') + '</span></div></div></a>';
@@ -501,8 +533,8 @@
       '<a class="btn btn--ghost btn-all" href="' + href('/catalog') + '">' + t('all_btn', { n: TOURS.length }) + '</a></section>' +
       events() +
       '<section class="section promo"><div class="promo__text"><h2 class="h2">' + t('early_h') + '</h2><p>' + t('early_p') + '</p></div>' + rail(early) + '</section>' +
-      '<section class="section">' + head(t('overnight_h')) + '<div class="grid grid--2">' + over.map(card).join('') + '</div></section>' +
-      '<section class="section">' + head(lang === 'ru' ? 'Отзывы гостей' : 'Guest reviews', '<a class="more" href="' + href('/reviews') + '">' + (lang === 'ru' ? 'Все ' : 'All ') + revCount(window.REV_TOTAL || 0) + ' →</a>') + tgWindow({ home: 1, withTour: 1 }) + '<p class="revs-all"><a class="btn btn--ghost" href="' + href('/reviews') + '">' + (lang === 'ru' ? 'Читать все ' + revCount(window.REV_TOTAL || 0) : 'Read all ' + revCount(window.REV_TOTAL || 0)) + '</a></p></section>' +
+      '<section class="section">' + head(t('overnight_h')) + '<div class="grid grid--2">' + over.map(function (x) { return card(x, 'two'); }).join('') + '</div></section>' +
+      '<section class="section">' + head(lang === 'ru' ? 'Отзывы гостей' : 'Guest reviews', '<a class="more" href="' + href('/reviews') + '">' + (lang === 'ru' ? 'Все ' : 'All ') + revCount(window.REV_TOTAL || 0) + ' →</a>') + chatProof() + tgWindow({ home: 1, withTour: 1 }) + '<p class="revs-all"><a class="btn btn--ghost" href="' + href('/reviews') + '">' + (lang === 'ru' ? 'Читать все ' + revCount(window.REV_TOTAL || 0) : 'Read all ' + revCount(window.REV_TOTAL || 0)) + '</a></p></section>' +
       '<section class="section"><h2 class="h2 mb">' + t('why') + '</h2><div class="why">' + why.map(function (w, i) { return '<div class="why__item">' + icon(whyIcon[i], 26) + '<strong>' + t(w) + '</strong><p>' + t(w + 'p') + '</p></div>'; }).join('') + '</div></section>' +
       '<section class="section"><h2 class="h2 mb">' + t('how') + '</h2><ol class="steps">' +
       [1, 2, 3].map(function (i) { return '<li class="step"><b aria-hidden="true">' + i + '</b><div><strong>' + t('s' + i) + '</strong><p>' + t('s' + i + 'p') + '</p></div></li>'; }).join('') + '</ol>' + chatbox() + '</section>' +
@@ -561,11 +593,14 @@
   function reviewsPage(params) {
     var tourId = params.get('tour') || '', pg = Math.max(1, parseInt(params.get('p') || '1', 10) || 1), ru = lang === 'ru';
     var x = tourId ? byId(tourId) : null; if (!x) tourId = '';
-    document.title = (ru ? 'Отзывы гостей' : 'Guest reviews') + (x ? ' — ' + L(x).name : '') + ' — Sardor Travel';
-    var C = window.REV_COUNT || {}, chips = TOURS.filter(function (z) { return C[z.id] && !(window.REV_ALIAS || {})[z.id]; }).sort(function (a, b) { return C[b.id] - C[a.id]; });
+    /* own — сколько отзывов откроется по этой ссылке; у тура без своих отзывов общие показываем без числа и без названия
+       тура в заголовке: это не отзывы о нём (#13306) */
+    var C = window.REV_COUNT || {}, own = x ? (C[tourId] || 0) : (window.REV_TOTAL || 0), named = x && own;
+    document.title = (ru ? 'Отзывы гостей' : 'Guest reviews') + (named ? ' — ' + L(x).name : '') + ' — Sardor Travel';
+    var chips = TOURS.filter(function (z) { return C[z.id] && !(window.REV_ALIAS || {})[z.id]; }).sort(function (a, b) { return C[b.id] - C[a.id]; });
     var chip = function (id, label, n) { var q = new URLSearchParams(); if (id) q.set('tour', id); return '<a class="chip" href="' + href('/reviews', q) + '" aria-pressed="' + (id === tourId) + '">' + esc(label) + ' <small>' + n + '</small></a>'; };
-    main.innerHTML = '<section class="page-head"><div class="wrap"><h1>' + (ru ? 'Отзывы гостей' : 'Guest reviews') + (x ? ': ' + esc(L(x).name) : '') + '</h1><p class="lead"><span id="rev-total">' + revCount(x ? (C[tourId] || 0) : (window.REV_TOTAL || 0)) + '</span> · ' + (ru ? 'настоящие сообщения из нашего открытого Telegram-чата' : 'real messages from our open Telegram chat') + '</p><div class="chips chips--scroll">' + chip('', ru ? 'Все' : 'All', window.REV_TOTAL || 0) + chips.map(function (z) { return chip(z.id, L(z).name, C[z.id]); }).join('') + '</div></div></section>' +
-      '<div class="wrap section">' +
+    main.innerHTML = '<section class="page-head"><div class="wrap"><h1>' + (ru ? 'Отзывы гостей' : 'Guest reviews') + (named ? ': ' + esc(L(x).name) : '') + '</h1><p class="lead">' + (own ? '<span id="rev-total">' + revCount(own) + '</span> · ' + (ru ? 'настоящие сообщения из нашего открытого Telegram-чата' : 'real messages from our open Telegram chat') : (ru ? 'Настоящие сообщения из нашего открытого Telegram-чата' : 'Real messages from our open Telegram chat')) + '</p><div class="chips chips--scroll">' + chip('', ru ? 'Все' : 'All', window.REV_TOTAL || 0) + chips.map(function (z) { return chip(z.id, L(z).name, C[z.id]); }).join('') + '</div></div></section>' +
+      '<div class="wrap section">' + chatProof() +
       tgWindow({ tour: tourId, paged: 1, page: pg, per: 12, withTour: !tourId }) +
       (x ? '<p class="revs-all"><a class="btn" href="' + href('/tour/' + x.id) + '">' + (ru ? 'Смотреть экскурсию и цены' : 'See the tour and prices') + '</a></p>' : '') + '</div>';
     fillRevs(main);
@@ -613,7 +648,7 @@
         ((LIMITS[lang] || LIMITS.ru)[x.id] ? '<section class="panel panel--warn"><h2 class="h3">' + (lang === 'ru' ? 'Ограничения' : 'Restrictions') + '</h2><ul class="hl hl--plain">' + LIMITS[lang][x.id].map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul></section>' : '') +
         cancelPanel(x) +
         '<section class="panel"><h2 class="h3">' + t('bring') + '</h2><ul class="hl hl--plain">' + bringList(x).map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul></section>' +
-        '<section class="panel" id="reviews"><h2 class="h3">' + (lang === 'ru' ? 'Отзывы из чата' : 'Reviews from the chat') + ' · <span id="rev-count">' + revCount(revsFor(x.id).length) + '</span></h2>' + tgWindow({ tour: x.id, per: 8 }) + (revsFor(x.id).length ? '<p class="revs-all"><a href="' + href('/reviews', new URLSearchParams('tour=' + x.id)) + '">' + (lang === 'ru' ? 'Все отзывы об этой экскурсии постранично →' : 'All reviews for this tour, page by page →') + '</a></p>' : '') + '</section>' +
+        '<section class="panel" id="reviews"><h2 class="h3">' + (revsFor(x.id).length ? (lang === 'ru' ? 'Отзывы из чата' : 'Reviews from the chat') + ' · <span id="rev-count">' + revCount(revsFor(x.id).length) + '</span>' : (lang === 'ru' ? 'Отзывы гостей' : 'Guest reviews')) + '</h2>' + tgWindow({ tour: x.id, per: 8 }) + (revsFor(x.id).length ? '<p class="revs-all"><a href="' + href('/reviews', new URLSearchParams('tour=' + x.id)) + '">' + (lang === 'ru' ? 'Все отзывы об этой экскурсии постранично →' : 'All reviews for this tour, page by page →') + '</a></p>' : '') + '</section>' +
         '<div class="chatbox m0"><div class="bubble">' + t('ask') + '</div><a class="btn" href="' + tg(t('msg_q', { name: l.name })) + '" target="_blank" rel="noopener">' + t('ask_btn') + '</a></div>' +
       '</div>' +
       '<aside class="panel book" id="book" aria-label="' + t('booking') + '"><div class="book__price"><span>' + t('from') + '</span> <strong>' + fmt(x.price) + '</strong> <span>' + (x.unit ? esc(x.unit[lang]) : t('per_adult')) + '</span></div>' +
