@@ -184,6 +184,24 @@
   /* ---------- партнёрская метка (?utm=xxx → #p_xxx в сообщении, как на старом сайте; CRM читает хэштег) ---------- */
   var UTM_KEY = 'booking_utm', UTM_RE = /^[a-z0-9_-]{1,64}$/i;
   var UTM_MEM = '';
+  /* ---------- переход по ссылке партнёра (#13291): только при ?utm= в адресе — метка в CRM фоном, одно устройство —
+     раз в 30 дней на метку (нет localStorage — шлём каждый раз, CRM режет лимитом); CRM не ответила — ничего не
+     меняется (метка, #p_, выбор чата — как раньше) ---------- */
+  var OPEN_URL = 'https://sardb.alexai.company/api/v1/public/link-open', OPEN_KEY = 'booking_utm_open', OPEN_DAYS = 30;
+  var BOT_UA = /bot|crawl|spider|slurp|preview|headless|lighthouse|facebookexternalhit/i;
+  function utmOpen(code) {
+    try {
+      if (navigator.webdriver || BOT_UA.test((navigator.userAgent || '').replace(/cubot/ig, ''))) return;
+      var now = Date.now(), ttl = OPEN_DAYS * 864e5, seen = store(OPEN_KEY);
+      if (!seen || typeof seen !== 'object') seen = {};
+      if (seen[code] <= now && now - seen[code] < ttl) return;
+      var sent = false;
+      try { sent = !!(navigator.sendBeacon && navigator.sendBeacon(OPEN_URL, code)); } catch (e) {}
+      if (!sent && window.fetch) fetch(OPEN_URL, { method: 'POST', body: code, mode: 'no-cors', credentials: 'omit', keepalive: true }).catch(function () {});
+      Object.keys(seen).forEach(function (k) { if (!(seen[k] <= now && now - seen[k] < ttl)) delete seen[k]; });
+      seen[code] = now; store(OPEN_KEY, seen);
+    } catch (e) {}
+  }
   (function () {
     var u = ''; try { u = new URLSearchParams(location.search).get('utm') || ''; } catch (e) {}
     if (u && UTM_RE.test(u)) {
@@ -191,6 +209,9 @@
       try { localStorage.setItem(UTM_KEY, u); } catch (e) {}
       try { sessionStorage.setItem(UTM_KEY, u); } catch (e) {}
       try { document.cookie = UTM_KEY + '=' + u + ';path=/;max-age=7776000;SameSite=Lax'; } catch (e) {}
+      var oc = u.toLowerCase();
+      if (document.prerendering) document.addEventListener('prerenderingchange', function () { utmOpen(oc); }, { once: true });
+      else utmOpen(oc);
     }
   })();
   function utmGet() {
