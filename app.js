@@ -183,10 +183,12 @@
   /* копии фото (#13306): tools/img_variants.py пишет в data.js IMG_W {имя: [ширина, высота]} и папки thumb/, w400/, w640/;
      фото без записи (добавили и не прогнали скрипт) — исходник, как раньше */
   var IMG_W = window.IMG_W || {};
+  /* ширины копий — те же, что WIDTHS в tools/img_variants.py (меняются вместе) */
+  var COPY_W = [400, 640];
   function thumb(name) { return IMG_W[name] ? BASE + 'thumb/' + name + '.webp' : img(name); }
   function srcset(name, sizes) {
-    var s = IMG_W[name]; if (!s || s[0] <= 400) return '';
-    var set = [400, 640].filter(function (w) { return s[0] > w; }).map(function (w) { return BASE + 'w' + w + '/' + name + '.webp ' + w + 'w'; });
+    var s = IMG_W[name]; if (!s || s[0] <= COPY_W[0]) return '';
+    var set = COPY_W.filter(function (w) { return s[0] > w; }).map(function (w) { return BASE + 'w' + w + '/' + name + '.webp ' + w + 'w'; });
     return ' srcset="' + set.concat(img(name) + ' ' + s[0] + 'w').join(', ') + '" sizes="' + sizes + '"';
   }
   /* ---------- партнёрская метка (?utm=xxx → #p_xxx в сообщении, как на старом сайте; CRM читает хэштег) ---------- */
@@ -315,10 +317,11 @@
     var k = SIZES[kind] || SIZES.grid, s = IMG_W[name], r = s && s[0] > s[1] ? Math.round(s[0] / s[1] * 100) / 100 : 1;
     return k[0] + ', ' + (r > 1 ? 'calc(' + k[1] + ' * ' + r + ')' : k[1]);
   }
-  function card(x, kind) {
+  /* first — карточка из первых в сетке (первый экран, LCP): грузится сразу и первой, остальные — лениво */
+  function card(x, kind, first) {
     var l = L(x), fav = isFav(x.id);
     return '<article class="card"><a class="card__link" href="' + href('/tour/' + x.id) + '">' +
-      '<div class="card__img"><img src="' + img(x.img) + '"' + srcset(x.img, cardSizes(kind, x.img)) + ' alt="' + esc(l.name) + '" loading="lazy" width="400" height="400">' +
+      '<div class="card__img"><img src="' + img(x.img) + '"' + srcset(x.img, cardSizes(kind, x.img)) + ' alt="' + esc(l.name) + '"' + (first ? ' fetchpriority="high"' : ' loading="lazy"') + ' width="400" height="400">' +
       (x.hit ? '<span class="hit">' + t('hit') + '</span>' : '') +
       '<span class="price-tag">' + t('from') + ' ' + fmt(x.price) + '</span></div>' +
       '<div class="card__body"><span class="card__title">' + esc(l.name) + '</span><span class="card__meta">' + esc(l.place) + ' · ' + esc(l.duration) + '</span>' +
@@ -456,7 +459,7 @@
     var lead = rv ? revCount(rv) + (ru ? ' в чате гостей' : ' in the guest chat') : (ru ? 'Открытый чат гостей в Telegram' : 'Open guest chat on Telegram');
     return '<a class="proof" href="' + C.url + '" target="_blank" rel="noopener">' + TG_ICON.replace('width="18" height="18"', 'width="40" height="40"') +
       '<span><strong>' + esc(C.name) + '</strong><span>' + lead + ' · ' + (ru ? n + ' ' + plural(C.members, ['участник', 'участника', 'участников']) + '. Все отзывы — там, с фото и видео.' : n + ' members. All reviews are there, with photos and videos.') + '</span></span>' +
-      '<span class="proof__btn">' + (lang === 'ru' ? 'Открыть чат' : 'Open chat') + ' ↗</span></a>';
+      '<span class="proof__btn">' + (ru ? 'Открыть чат' : 'Open chat') + ' ↗</span></a>';
   }
   /* на боевом сайте подгружаем настоящие сообщения из Telegram вместо текста */
   function liveReviews(root) {
@@ -477,13 +480,17 @@
     }, { rootMargin: '200px' });
     root.querySelectorAll('.revs .review[data-msg], .rail--rev .review[data-msg]').forEach(function (f) { io.observe(f); });
   }
-  function grid(list) { return '<div class="grid">' + list.map(function (x) { return card(x, 'grid'); }).join('') + '</div>'; }
-  function rail(list) { return '<div class="rail">' + list.map(function (x) { return card(x, 'rail'); }).join('') + '</div>'; }
+  /* top — сколько первых карточек грузить сразу и первыми (главная и каталог — 2, #13306) */
+  function cards(list, kind, top) { return list.map(function (x, i) { return card(x, kind, i < (top || 0)); }).join(''); }
+  function grid(list, top) { return '<div class="grid">' + cards(list, 'grid', top) + '</div>'; }
+  function rail(list) { return '<div class="rail">' + cards(list, 'rail') + '</div>'; }
 
   function stories(active) {
-    var h = REGIONS.map(function (r) {
+    /* первые 5 кружков видны на телефоне сразу — без lazy; остальные за краем ленты — лениво, чтобы не занимать
+       соединения раньше карточек (#13306) */
+    var h = REGIONS.map(function (r, i) {
       var p = new URLSearchParams(); p.set('region', r.id);
-      return '<a class="story" href="' + href('/catalog', p) + '"' + (active === r.id ? ' aria-current="true"' : '') + '><span class="story__ring"><img src="' + thumb(r.img) + '" alt="" width="64" height="64"></span>' + esc(r[lang]) + '</a>';
+      return '<a class="story" href="' + href('/catalog', p) + '"' + (active === r.id ? ' aria-current="true"' : '') + '><span class="story__ring"><img src="' + thumb(r.img) + '" alt=""' + (i >= 5 ? ' loading="lazy"' : '') + ' width="64" height="64"></span>' + esc(r[lang]) + '</a>';
     }).join('');
     h += '<span class="story story--soon"><span class="story__ring">' + t('soon') + '</span>' + t('soon_country') + '</span>';
     return '<div class="stories" aria-label="' + t('destinations') + '">' + h + '</div>';
@@ -529,11 +536,11 @@
       '<div class="wrap">' +
       '<section class="section"><div class="cats">' + CATS.map(function (c) { var p = new URLSearchParams(); if (c !== 'all') p.set('cat', c); return '<a class="cat" href="' + href('/catalog', p) + '">' + icon(c) + t('cat_' + c) + '</a>'; }).join('') + '<a class="cat" href="' + href('/afisha') + '">' + icon('mic') + t('nav_afisha') + '</a></div></section>' +
       (recent.length ? '<section class="section">' + head(t('recent')) + rail(recent) + '</section>' : '') +
-      '<section class="section">' + head(t('popular'), '<a class="more" href="' + href('/catalog') + '">' + t('all_n', { n: TOURS.length }) + '</a>') + grid(hits) +
+      '<section class="section">' + head(t('popular'), '<a class="more" href="' + href('/catalog') + '">' + t('all_n', { n: TOURS.length }) + '</a>') + grid(hits, 2) +
       '<a class="btn btn--ghost btn-all" href="' + href('/catalog') + '">' + t('all_btn', { n: TOURS.length }) + '</a></section>' +
       events() +
       '<section class="section promo"><div class="promo__text"><h2 class="h2">' + t('early_h') + '</h2><p>' + t('early_p') + '</p></div>' + rail(early) + '</section>' +
-      '<section class="section">' + head(t('overnight_h')) + '<div class="grid grid--2">' + over.map(function (x) { return card(x, 'two'); }).join('') + '</div></section>' +
+      '<section class="section">' + head(t('overnight_h')) + '<div class="grid grid--2">' + cards(over, 'two') + '</div></section>' +
       '<section class="section">' + head(lang === 'ru' ? 'Отзывы гостей' : 'Guest reviews', '<a class="more" href="' + href('/reviews') + '">' + (lang === 'ru' ? 'Все ' : 'All ') + revCount(window.REV_TOTAL || 0) + ' →</a>') + chatProof() + tgWindow({ home: 1, withTour: 1 }) + '<p class="revs-all"><a class="btn btn--ghost" href="' + href('/reviews') + '">' + (lang === 'ru' ? 'Читать все ' + revCount(window.REV_TOTAL || 0) : 'Read all ' + revCount(window.REV_TOTAL || 0)) + '</a></p></section>' +
       '<section class="section"><h2 class="h2 mb">' + t('why') + '</h2><div class="why">' + why.map(function (w, i) { return '<div class="why__item">' + icon(whyIcon[i], 26) + '<strong>' + t(w) + '</strong><p>' + t(w + 'p') + '</p></div>'; }).join('') + '</div></section>' +
       '<section class="section"><h2 class="h2 mb">' + t('how') + '</h2><ol class="steps">' +
@@ -574,7 +581,7 @@
         '<div class="toolbar__ctrls"><label class="select"><span class="sr">' + t('dur') + '</span><select id="dur" data-param="dur">' + ['any', 'short', 'day', 'multi'].map(function (d) { return '<option value="' + d + '"' + (d === dur ? ' selected' : '') + '>' + (d === 'any' ? t('dur') + ': ' + t('dur_any') : t('dur_' + d)) + '</option>'; }).join('') + '</select></label>' +
         '<label class="select"><span class="sr">' + t('sort') + '</span><select id="sort" data-param="sort">' + ['pop', 'cheap', 'exp'].map(function (d) { return '<option value="' + d + '"' + (d === sort ? ' selected' : '') + '>' + t('sort_' + d) + '</option>'; }).join('') + '</select></label></div>' +
       '</div>' +
-      (list.length ? grid(list) : '<div class="empty"><p>' + t('nothing') + '</p><a class="btn" href="' + tg(t('msg_general')) + '" target="_blank" rel="noopener">' + t('write') + '</a></div>') +
+      (list.length ? grid(list, 2) : '<div class="empty"><p>' + t('nothing') + '</p><a class="btn" href="' + tg(t('msg_general')) + '" target="_blank" rel="noopener">' + t('write') + '</a></div>') +
       chatbox() + '</div>';
     main.querySelectorAll('select[data-param]').forEach(function (s) {
       s.addEventListener('change', function () { var o = {}; o[s.dataset.param] = s.value; go(link(o)); });
@@ -621,7 +628,7 @@
     if (!x) { main.innerHTML = '<div class="wrap section"><div class="empty"><p>' + t('not_found_tour') + '</p><a class="btn" href="' + href('/') + '">' + t('to_home') + '</a></div></div>'; return; }
     pushRecent(x.id);
     state.a = (x.unit && x.unit.def) || 2; state.k = 0;
-    var l = L(x), R = region(x.regions[0]), fav = isFav(x.id);
+    var l = L(x), R = region(x.regions[0]), fav = isFav(x.id), nrev = revsFor(x.id).length;
     var similar = TOURS.filter(function (z) { return z.id !== x.id && z.cats.some(function (c) { return x.cats.indexOf(c) >= 0; }); })
       .sort(function (a, b) { return Math.abs(a.price - x.price) - Math.abs(b.price - x.price); }).slice(0, 4);
     if (!state.date) state.date = iso(nextDays()[0]);
@@ -640,7 +647,7 @@
       '<div class="tour-main">' +
         '<section class="panel tour-intro"><p class="crumbs"><a href="' + href('/catalog') + '">' + (R.country ? esc(R.country[lang]) : t('thailand')) + '</a> › <a href="' + href('/catalog', catP) + '">' + esc(R[lang]) + '</a></p>' +
         '<h1 class="tour-title">' + esc(l.name) + '</h1>' +
-        '<ul class="facts"><li class="fact">' + icon('clock', 16) + esc(l.duration) + '</li><li class="fact">' + icon('pin', 16) + esc(l.place) + '</li>' + (revsFor(x.id).length ? '<li class="fact">' + icon('chat', 16) + revCount(revsFor(x.id).length) + '</li>' : '') + badges(x).map(function (b) { return '<li class="fact fact--ok">' + icon('check', 16) + t(b) + '</li>'; }).join('') + '</ul>' +
+        '<ul class="facts"><li class="fact">' + icon('clock', 16) + esc(l.duration) + '</li><li class="fact">' + icon('pin', 16) + esc(l.place) + '</li>' + (nrev ? '<li class="fact">' + icon('chat', 16) + revCount(nrev) + '</li>' : '') + badges(x).map(function (b) { return '<li class="fact fact--ok">' + icon('check', 16) + t(b) + '</li>'; }).join('') + '</ul>' +
         '<p class="tour-desc">' + esc(l.desc) + '</p></section>' +
         '<section class="panel"><h2 class="h3">' + t('highlights') + '</h2><ul class="hl">' + hl.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul></section>' +
         '<section class="panel"><h2 class="h3">' + t('program') + '</h2><ol class="route">' + l.route.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ol></section>' +
@@ -648,7 +655,7 @@
         ((LIMITS[lang] || LIMITS.ru)[x.id] ? '<section class="panel panel--warn"><h2 class="h3">' + (lang === 'ru' ? 'Ограничения' : 'Restrictions') + '</h2><ul class="hl hl--plain">' + LIMITS[lang][x.id].map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul></section>' : '') +
         cancelPanel(x) +
         '<section class="panel"><h2 class="h3">' + t('bring') + '</h2><ul class="hl hl--plain">' + bringList(x).map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul></section>' +
-        '<section class="panel" id="reviews"><h2 class="h3">' + (revsFor(x.id).length ? (lang === 'ru' ? 'Отзывы из чата' : 'Reviews from the chat') + ' · <span id="rev-count">' + revCount(revsFor(x.id).length) + '</span>' : (lang === 'ru' ? 'Отзывы гостей' : 'Guest reviews')) + '</h2>' + tgWindow({ tour: x.id, per: 8 }) + (revsFor(x.id).length ? '<p class="revs-all"><a href="' + href('/reviews', new URLSearchParams('tour=' + x.id)) + '">' + (lang === 'ru' ? 'Все отзывы об этой экскурсии постранично →' : 'All reviews for this tour, page by page →') + '</a></p>' : '') + '</section>' +
+        '<section class="panel" id="reviews"><h2 class="h3">' + (nrev ? (lang === 'ru' ? 'Отзывы из чата' : 'Reviews from the chat') + ' · <span id="rev-count">' + revCount(nrev) + '</span>' : (lang === 'ru' ? 'Отзывы гостей' : 'Guest reviews')) + '</h2>' + tgWindow({ tour: x.id, per: 8 }) + (nrev ? '<p class="revs-all"><a href="' + href('/reviews', new URLSearchParams('tour=' + x.id)) + '">' + (lang === 'ru' ? 'Все отзывы об этой экскурсии постранично →' : 'All reviews for this tour, page by page →') + '</a></p>' : '') + '</section>' +
         '<div class="chatbox m0"><div class="bubble">' + t('ask') + '</div><a class="btn" href="' + tg(t('msg_q', { name: l.name })) + '" target="_blank" rel="noopener">' + t('ask_btn') + '</a></div>' +
       '</div>' +
       '<aside class="panel book" id="book" aria-label="' + t('booking') + '"><div class="book__price"><span>' + t('from') + '</span> <strong>' + fmt(x.price) + '</strong> <span>' + (x.unit ? esc(x.unit[lang]) : t('per_adult')) + '</span></div>' +
