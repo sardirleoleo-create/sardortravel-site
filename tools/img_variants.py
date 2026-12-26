@@ -6,7 +6,8 @@
 Без имён — пережимаются все фото (новая версия Pillow даст новые байты у всех копий — так делать, только если нужно).
 Проверка без записи — копии и IMG_W сходятся с фото (код выхода 1 и список, если нет):
     python3 tools/img_variants.py --check
-Нужен Pillow (pip install Pillow).
+Нужен Pillow (pip install Pillow). После него — python3 tools/hero_preload.py (предзагрузка фото шапки туров по
+размеру фото), перед коммитом оба с --check.
 
 Для каждого assets/*.webp (верхний уровень, без brand/ и подпапок):
 - assets/thumb/ИМЯ.webp — короткая сторона 160 px (кружки направлений), если исходник больше;
@@ -48,7 +49,8 @@ SAVE = {"quality": 78, "method": 6}
 # средняя разница цвета 8×8 на канал (0–255), замер 25.12.2026: своя копия — до 1,2, другое фото того же размера — от 22
 CHECK_TOL = 12
 BEGIN = ("/* IMG_W: сгенерировано tools/img_variants.py — не править руками. Добавил или заменил фото в assets/ — "
-         "прогони tools/img_variants.py ИМЯ.webp; проверка — tools/img_variants.py --check */")
+         "прогони tools/img_variants.py ИМЯ.webp, затем tools/hero_preload.py (предзагрузка фото шапки туров); "
+         "проверка — оба с --check */")
 END = "/* /IMG_W */"
 BLOCK_RE = re.compile(r"/\* IMG_W: сгенерировано tools/img_variants\.py.*?/\* /IMG_W \*/\n?", re.S)
 
