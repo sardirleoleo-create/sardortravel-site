@@ -128,6 +128,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--text);font
 /* подвал до отрисовки страницы скриптом — ниже первого экрана, иначе он уезжает вниз (сдвиг, #13306); vh, не dvh:
    dvh меняется при сворачивании панели Safari и сам двигает подвал */
 #main{min-height:100vh}
+/* текст страницы до отрисовки скриптом (и без скрипта) — системным шрифтом: подмена Onest перестраивала строки
+   заголовка, и список под ним уезжал (CLS 0,11 у EN-главной, #13306) */
+.static{font-family:system-ui,sans-serif}
 img{max-width:100%;display:block}
 a{color:var(--green)}
 button,input{font:inherit;color:inherit}

@@ -483,7 +483,7 @@
   /* top — сколько первых карточек грузить сразу и первыми (главная и каталог — 2, #13306) */
   function cards(list, kind, top) { return list.map(function (x, i) { return card(x, kind, i < (top || 0)); }).join(''); }
   function grid(list, top) { return '<div class="grid">' + cards(list, 'grid', top) + '</div>'; }
-  function rail(list) { return '<div class="rail">' + cards(list, 'rail') + '</div>'; }
+  function rail(list, top) { return '<div class="rail">' + cards(list, 'rail', top) + '</div>'; }
 
   function stories(active) {
     /* первые 5 кружков видны на телефоне сразу — без lazy; остальные за краем ленты — лениво, чтобы не занимать
@@ -530,13 +530,15 @@
     var early = EARLY.map(byId).filter(Boolean);
     var over = TOURS.filter(function (x) { return x.cats.indexOf('overnight') >= 0; });
     var recent = (store('recent') || []).map(byId).filter(Boolean);
+    // без lazy и с fetchpriority=high — 2 первые карточки сверху: у вернувшегося гостя «Недавние» выше «Популярного»
+    var topRecent = Math.min(recent.length, 2);
     var why = ['w1', 'w2', 'w3', 'w4'], whyIcon = ['pin', 'chat', 'bus', 'nobag'];
     main.innerHTML =
       '<section class="hero"><div class="wrap"><h1>' + t('hero_h1') + '</h1><p class="lead">' + t('hero_lead') + '</p>' + searchForm('') + stories() + '</div></section>' +
       '<div class="wrap">' +
       '<section class="section"><div class="cats">' + CATS.map(function (c) { var p = new URLSearchParams(); if (c !== 'all') p.set('cat', c); return '<a class="cat" href="' + href('/catalog', p) + '">' + icon(c) + t('cat_' + c) + '</a>'; }).join('') + '<a class="cat" href="' + href('/afisha') + '">' + icon('mic') + t('nav_afisha') + '</a></div></section>' +
-      (recent.length ? '<section class="section">' + head(t('recent')) + rail(recent) + '</section>' : '') +
-      '<section class="section">' + head(t('popular'), '<a class="more" href="' + href('/catalog') + '">' + t('all_n', { n: TOURS.length }) + '</a>') + grid(hits, 2) +
+      (recent.length ? '<section class="section">' + head(t('recent')) + rail(recent, topRecent) + '</section>' : '') +
+      '<section class="section">' + head(t('popular'), '<a class="more" href="' + href('/catalog') + '">' + t('all_n', { n: TOURS.length }) + '</a>') + grid(hits, 2 - topRecent) +
       '<a class="btn btn--ghost btn-all" href="' + href('/catalog') + '">' + t('all_btn', { n: TOURS.length }) + '</a></section>' +
       events() +
       '<section class="section promo"><div class="promo__text"><h2 class="h2">' + t('early_h') + '</h2><p>' + t('early_p') + '</p></div>' + rail(early) + '</section>' +

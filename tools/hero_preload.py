@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Предзагрузка фото шапки в tour/*.html — только у тяжёлых фото (#13306).
+
+Фото шапки тура рисует скрипт (tour() в app.js) после загрузки data.js и app.js. Тяжёлое фото без предзагрузки
+приходит позже этой отрисовки и задерживает LCP — ему строка
+    <link rel="preload" as="image" href="/assets/ИМЯ.webp" fetchpriority="high">
+сразу под og:image. Лёгкое фото и без предзагрузки приходит к отрисовке, а предзагрузка делит канал со скриптами и
+шрифтом и отодвигает саму отрисовку: на телефоне (медленный 4G) LCP туров с фото 90–96 КБ был хуже, чем без неё.
+Граница — MIN_BYTES; меняется только здесь и только с новым замером.
+
+Фото шапки — og:image страницы (/assets/ИМЯ.webp, то же фото, что TOURS[id].img в data.js).
+
+Сменил фото тура или добавил тур — запусти из корня сайта:
+    python3 tools/hero_preload.py
+Проверка без записи (код выхода 1 и список страниц, если не сходится):
+    python3 tools/hero_preload.py --check
+"""
+import argparse
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MIN_BYTES = 200 * 1024  # фото шапки от 200 КБ — с предзагрузкой
+OG_RE = re.compile(r'<meta property="og:image" content="https://sardortravel\.com(/assets/[a-z0-9-]+\.webp)">\n')
+PRELOAD_RE = re.compile(r'<link rel="preload" as="image"[^>]*>\n')
+
+
+def preload_line(src):
+    return f'<link rel="preload" as="image" href="{src}" fetchpriority="high">\n'
+
+
+def fixed(text):
+    """Текст страницы с предзагрузкой фото шапки по правилу; None — у страницы нет og:image с фото из assets/."""
+    m = OG_RE.search(text)
+    photo = m and ROOT / m.group(1).lstrip("/")
+    if not m or not photo.is_file():
+        return None
+    text = PRELOAD_RE.sub("", text)
+    if photo.stat().st_size < MIN_BYTES:
+        return text
+    m = OG_RE.search(text)
+    return text[:m.end()] + preload_line(m.group(1)) + text[m.end():]
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Предзагрузка фото шапки в tour/*.html по размеру фото.")
+    ap.add_argument("--check", action="store_true", help="только проверить, ничего не писать")
+    args = ap.parse_args()
+    wrong, broken, kept = [], [], 0
+    for page in sorted((ROOT / "tour").glob("*.html")):
+        text = page.read_text(encoding="utf-8")
+        want = fixed(text)
+        if want is None:
+            broken.append(page.name)
+            continue
+        kept += bool(PRELOAD_RE.search(want))
+        if want != text:
+            wrong.append(page.name)
+            if not args.check:
+                page.write_text(want, encoding="utf-8", newline="\n")
+    if broken:
+        print("Нет og:image с фото из assets/ — предзагрузку не определить:", *broken, sep="\n  ", file=sys.stderr)
+    if args.check and wrong:
+        print(f"Предзагрузка фото шапки не по размеру фото (порог {MIN_BYTES // 1024} КБ) — прогони "
+              "tools/hero_preload.py:", *wrong, sep="\n  ", file=sys.stderr)
+    if broken or (args.check and wrong):
+        sys.exit(1)
+    done = f"исправлено страниц: {len(wrong)} ({', '.join(wrong)})" if wrong else "все по правилу"
+    print(f"туров с предзагрузкой фото шапки: {kept} (фото от {MIN_BYTES // 1024} КБ); {done}")
+
+
+if __name__ == "__main__":
+    main()
