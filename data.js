@@ -908,7 +908,14 @@ window.EVENTS = [
     ru: { title: "Каста", sub: "Лучшие хиты — тур по Юго-Восточной Азии" },
     en: { title: "Kasta", sub: "Greatest hits — South-East Asia tour" } },
 ];
-window.REV_TOTAL = 565; window.REV_COUNT = {"jetski":104,"five-pearls":33,"four-pearls":8,"early-phi-phi":62,"phi-phi-2day":10,"krabi":50,"similan":64,"phangnga":16,"cheowlan":41,"fishing":6,"diving":3,"rafting":40,"eleven-islands":11,"khaolak-safari":13,"phuket":12,"avatar":45,"sunrise":18,"james-bond":3,"plankton":9,"fantasea":2,"elephants-mantra":12,"carnival-magic":1,"khaosok-2day":1}; window.REV_VER = 2;
+/* Отзывы на сайте (#13306): числа — из того же набора, что показывается (window.REVIEWS), п.2б заменит их данными из CRM
+   вместе с reviews.json. REV_CHAT_TOTAL — отзывов в чате: на сайте только с подписью «в чате» и ссылкой на чат. */
+window.REV_CHAT_TOTAL = 565;
+window.REV_COUNT = {}; window.REVIEWS.forEach(function (r) { if (r.tour) window.REV_COUNT[r.tour] = (window.REV_COUNT[r.tour] || 0) + 1; });
+window.REV_TOTAL = window.REVIEWS.length; window.REV_VER = 2;
 /* похожие программы показывают отзывы «соседа» */
 window.REV_ALIAS = { "rafting-atv": "rafting", "la-similan": "similan" };
 (function () { var A = window.REV_ALIAS, C = window.REV_COUNT; Object.keys(A).forEach(function (k) { if (!C[k]) C[k] = C[A[k]] || 0; }); })();
+/* IMG_W: сгенерировано tools/img_variants.py — не править руками. Добавил или заменил фото в assets/ — прогони tools/img_variants.py ИМЯ.webp, затем tools/hero_preload.py (предзагрузка фото шапки туров); проверка — оба с --check */
+window.IMG_W = {"angkor":[1200,800],"avatar-phangnga":[703,1250],"cheowlan":[937,1250],"diving":[1000,867],"early-krabi":[937,1250],"early-phi-phi":[1000,713],"ev-90-00":[1200,675],"ev-90-00-pattaya":[1200,675],"ev-ddt":[1200,675],"ev-grand-opening":[1200,675],"ev-grand-opening-pattaya":[1200,675],"ev-guf":[1200,675],"ev-guf-pattaya":[1200,675],"ev-icegergert":[1200,675],"ev-kasta":[1200,675],"ev-kasta-pattaya":[1200,675],"ev-lebedev":[1200,675],"ev-lebedev-782":[1200,675],"ev-molly":[1200,675],"ev-mumiy-troll":[1200,675],"ev-vse-nashi":[1200,675],"ev-vse-nashi-pattaya":[1200,675],"fishing":[960,720],"five-pearls":[1000,698],"hero-cheow-lan":[2200,1467],"hype-yacht-party":[1024,682],"jetski":[1000,666],"kl-singapore":[1200,800],"krabi":[937,1250],"longtail-private":[1200,800],"mantra-spa":[703,1250],"ph-bangkok":[1200,800],"ph-carnival":[1200,800],"ph-erawan":[1200,800],"ph-fantasea":[1200,800],"ph-hanuman":[1200,800],"ph-kuala-lumpur":[1200,800],"ph-paraglide":[1200,800],"ph-plane":[1200,800],"ph-singapore":[1200,800],"ph-yona":[1200,800],"phangnga":[1000,750],"phi-phi-2day":[937,1250],"phuket":[960,720],"plankton":[1000,647],"rafting":[1000,666],"rafting-atv":[937,1250],"similan":[937,1250],"similan-sunset":[1400,783],"sunrise":[937,1250]};
+/* /IMG_W */
