@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
 Disallow: /favorites
+Disallow: /en/favorites
 Sitemap: https://sardortravel.com/sitemap.xml
