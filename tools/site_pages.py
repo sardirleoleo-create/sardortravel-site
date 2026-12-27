@@ -2,29 +2,33 @@
 """Шапки страниц, английские страницы и sitemap по каталогу data.js.
 
 Google и мессенджеры читают страницу без скриптов, поэтому заголовок, описание, каноническая ссылка, hreflang и превью
-стоят прямо в коде страниц. Источник — data.js: node исполняет его так же, как браузер (цена «от» — расчёт по PRICES,
-туры добавляет tour(), unit ставится присваиванием), и отдаёт каталог скрипту. Регулярки по тексту data.js тут не
-годятся.
+стоят прямо в коде страниц. Источник — data.js: в нём код (цена «от» — расчёт по PRICES, туры добавляет tour(), unit
+ставится присваиванием), поэтому node его исполняет и отдаёт каталог скрипту; регулярки по тексту data.js тут не
+годятся. Исполняется он в пустом контексте vm: без объектов node (window создаётся внутри), без eval и new Function,
+окружение процесса — только PATH, 10 с на исполнение, наружу — только строка JSON. vm node — не песочница: доступ к
+системе так закрыт, но data.js всё равно код с правами того, кто запускает скрипт, — чужую правку data.js смотри до
+прогона.
 
 Что пишет скрипт (остальное в страницах — руками):
 - русские index, catalog, afisha, reviews, favorites, 404 и tour/*: блок от <title> до og:type — title (у тура
   «{ru.name} — экскурсия от {цена} | Sardor Travel»), canonical, hreflang ru, en и x-default (у избранного и 404 их
   нет — там noindex), og:title, og:description = description, og:image — превью assets/og/ИМЯ.jpg с размерами, og:url,
   og:locale. Описание пишется только у каталога («{N} программ: … Цены от {мин. цена}.»), у остальных страниц оно
-  ручное. Строку предзагрузки фото шапки (её ставит tools/hero_preload.py) скрипт переносит как есть — сразу под
-  og:image. У тура — цена в каждом «от N ฿» страницы и "price":N разметки; у index и catalog — статический список
-  туров (для поисковика без скриптов);
+  ручное (og:description скрипт копирует из description). Строку предзагрузки фото шапки (её ставит
+  tools/hero_preload.py) скрипт переносит как есть — сразу под og:image. У тура — цена в каждом «от N ฿» страницы и
+  "price":N разметки; у index и catalog — статический список туров (для поисковика без скриптов);
 - строки иконок (ico, SVG, apple-touch-icon, manifest) — у этих страниц, оферты и политики;
 - en/: английская версия главной, каталога, афиши, отзывов, избранного и каждого тура со страницей — копия русской
   с английскими мета, разметкой TouristTrip и блоком <main> из полей en; шапку и подвал переводит app.js. Тур убрали
   из data.js — его en/tour/*.html удаляется;
 - sitemap.xml целиком (пары RU/EN, у каждого адреса три xhtml:link; оферта и политика; без lastmod — повторный прогон
-  даёт те же байты), в robots.txt — строку Disallow: /en/favorites; у ex/*/index.html — только og:image.
+  даёт те же байты), в robots.txt — строку Disallow: /en/favorites; у ex/*/index.html — только og:image с размерами.
 
 Тур есть в data.js, а tour/{id}.html нет — скрипт его называет; английской страницы, строки sitemap и строки в списке
 главной у него нет (русскую страницу тура скрипт не создаёт: её копируют с другой и правят текст — CLAUDE.md сайта).
 Страница tour/*.html без тура в data.js — названа и не тронута. Описание тура обязано быть полным: кончается на «Бронь
-в Telegram.» и содержит «от {цена}» — иначе ошибка с именем страницы (поправь description и og:description руками).
+в Telegram.» и содержит «от {цена}» — иначе ошибка с именем страницы (поправь description руками). Ошибка у любой
+страницы — скрипт её называет и ничего не пишет и не удаляет (английская копия сломанной страницы остаётся на месте).
 
 Запуск из корня сайта (порядок с другими скриптами — CLAUDE.md сайта):
     python3 tools/site_pages.py
@@ -35,6 +39,7 @@ Google и мессенджеры читают страницу без скрип
 import argparse
 import html
 import json
+import os
 import re
 import subprocess
 import sys
@@ -44,15 +49,35 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = "https://sardortravel.com"
 NBSP = " "
 HERO = "hero-cheow-lan"  # превью главной, разделов и /ex/
-NODE_JS = r"""const fs = require('fs'), vm = require('vm');
-const window = {};
-vm.runInNewContext(fs.readFileSync(process.argv[1], 'utf8'), {window: window}, {filename: 'data.js'});
-const pick = (l) => ({name: l.name, place: l.place, duration: l.duration, tag: l.tag, desc: l.desc, route: l.route});
-process.stdout.write(JSON.stringify((window.TOURS || []).map((t) => ({id: t.id, img: t.img, price: t.price,
-  unit: t.unit ? {ru: t.unit.ru, en: t.unit.en} : null, ru: pick(t.ru), en: pick(t.en)}))));
+# Исполнение data.js (докстрока выше). Ошибку разбора (new vm.Script) печатаем с номером строки — код data.js тогда
+# ещё не исполнялся; ошибку исполнения — только текстом, без stack: его формат data.js может подменить
+NODE_JS = r"""'use strict';
+const fs = require('fs'), vm = require('vm');
+const fail = (m) => { process.stderr.write(String(m).slice(0, 1500)); process.exit(1); };
+let script;
+try { script = new vm.Script(fs.readFileSync(process.argv[1], 'utf8'), {filename: 'data.js'}); }
+catch (e) { fail(String(e.stack).split('\n    at ')[0]); }  // место ошибки, без строк node
+const ctx = vm.createContext(Object.create(null), {codeGeneration: {strings: false, wasm: false}});
+let out;
+try {
+  vm.runInContext('var window = {};', ctx);
+  script.runInContext(ctx, {timeout: 10000});
+  out = vm.runInContext(`(() => {
+    const pick = (l) => ({name: l.name, place: l.place, duration: l.duration, tag: l.tag, desc: l.desc, route: l.route});
+    return JSON.stringify((window.TOURS || []).map((t) => ({id: t.id, img: t.img, price: t.price,
+      unit: t.unit ? {ru: t.unit.ru, en: t.unit.en} : null, ru: pick(t.ru), en: pick(t.en)})));
+  })()`, ctx, {timeout: 10000});
+} catch (e) {
+  let m = 'ошибка без текста';
+  try { m = String(e); } catch (_) {}
+  fail(m);
+}
+if (typeof out !== 'string') fail('каталог из data.js не собрался в строку JSON');
+process.stdout.write(out);
 """
 # разделы: страница → (путь RU, заголовок RU, заголовок EN, описание EN, h1 статического списка EN); те же заголовки
-# ставит app.js (T.ru.title / T.en.title, catalog(), afishaPage(), reviewsPage(), favorites(), notFound())
+# и формулу заголовка тура ставит app.js (T.ru / T.en: title, title_catalog, title_afisha, title_rev, title_fav,
+# title_nf, title_tour) — менять оба места (CLAUDE.md сайта)
 SECTIONS = {
     "index": ("/", "Sardor Travel — экскурсии в Таиланде", "Sardor Travel — tours in Thailand",
               "Tours in Thailand: islands, jungle, jet skis, overnight trips in Phuket, Krabi, Phi Phi and Phang Nga. "
@@ -85,8 +110,13 @@ MAIN_RE = re.compile(r'<main id="main">.*?</main>', re.S)
 LIST_RE = re.compile(r'(<main id="main"><div class="wrap section static"><h1>)([^<]*)(</h1>)<ul>.*?</ul>(</div></main>)',
                      re.S)
 DATA_HREF_RE = re.compile(r'data-href="([^"]*)" href="[^"]*"')
-EX_OG_RE = re.compile(r'<meta property="og:image" content="[^"]*">')
+OG_LINE_RE = re.compile(r'<meta property="og:image" content=')
+EX_OG_RE = re.compile(r'<meta property="og:image" content="[^"]*">\n(?:<meta property="og:image:(?:width|height)" '
+                      r'content="[^"]*">\n)*')
+OG_SIZE = '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n'
 ROBOTS_LINE = "Disallow: /en/favorites"
+FIX_HINT = ("Пока есть ошибки, скрипт ничего не пишет и не удаляет. Недостающую строку верни по образцу другой страницы "
+            "того же вида (например, tour/krabi.html) и прогони снова.")
 
 
 class PageError(Exception):
@@ -115,10 +145,10 @@ def en_path(path):
 def load_tours():
     """Каталог из data.js исполнением в node: [{id, img, price, unit, ru, en}] в порядке window.TOURS."""
     try:
-        out = subprocess.run(["node", "-e", NODE_JS, str(ROOT / "data.js")], capture_output=True, text=True,
-                             timeout=60)
+        out = subprocess.run(["node", "--disallow-code-generation-from-strings", "-e", NODE_JS, str(ROOT / "data.js")],
+                             capture_output=True, text=True, timeout=60, env={"PATH": os.environ.get("PATH", "")})
     except FileNotFoundError:
-        sys.exit("Нужен Node.js 18+ (команда node): скрипт исполняет data.js, как браузер. Установи Node.js и запусти "
+        sys.exit("Нужен Node.js 18+ (команда node): каталог считается исполнением data.js. Установи Node.js и запусти "
                  "снова.")
     if out.returncode:
         sys.exit(f"data.js не исполнился в node — проверь последнюю правку data.js:\n{out.stderr[-1500:]}")
@@ -138,14 +168,13 @@ def head(title, desc, path, pair, og, preload, locale, noindex):
               f'<meta property="og:image" content="{SITE}/assets/og/{og}.jpg">']
     if preload:
         lines.append(preload.rstrip("\n"))
-    lines += ['<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
-              f'<meta property="og:url" content="{url}">', f'<meta property="og:locale" content="{locale}">',
-              '<meta property="og:type" content="website">']
+    lines += [OG_SIZE.rstrip("\n"), f'<meta property="og:url" content="{url}">',
+              f'<meta property="og:locale" content="{locale}">', '<meta property="og:type" content="website">']
     return "\n".join(lines) + "\n"
 
 
 def parts(text):
-    """(блок мета, описание как в странице, строка предзагрузки или None)."""
+    """(описание как в странице, строка предзагрузки или None) из блока мета."""
     block = BLOCK_RE.search(text)
     if not block:
         raise PageError("нет блока мета от <title> до og:type")
@@ -153,7 +182,7 @@ def parts(text):
     if not desc:
         raise PageError('нет <meta name="description">')
     pre = PRELOAD_RE.search(block.group(0))
-    return block, desc.group(1), pre and pre.group(0)
+    return desc.group(1), pre and pre.group(0)
 
 
 def with_head(text, new):
@@ -209,7 +238,7 @@ def section(name, text, tours, listed):
     """(русская страница, английская или None) раздела."""
     path, ru_title, en_title, en_desc, en_h1 = SECTIONS[name]
     pair = None if name in NOINDEX else (path, en_path(path))
-    _, desc, _ = parts(text)
+    desc, _ = parts(text)
     if name == "catalog":
         desc = esc(catalog_desc(tours, False))
     ru = with_icons(with_head(text, head(ru_title, desc, path, pair, HERO, None, "ru_RU", name in NOINDEX)))
@@ -242,7 +271,7 @@ def tour_pages(t, text):
     path, price = f"/tour/{t['id']}", fmt(t["price"])
     pair = (path, en_path(path))
     text = JSON_PRICE_RE.sub(f'"price":{t["price"]}', PRICE_RE.sub("от " + price, text))
-    _, desc, pre = parts(text)
+    desc, pre = parts(text)
     plain = html.unescape(desc)
     problem = None if plain.endswith("Бронь в Telegram.") and f"от {price}" in plain else plain[-70:]
     ru = with_icons(with_head(text, head(ru_title(t), desc, path, pair, t["img"], pre, "ru_RU", False)))
@@ -326,7 +355,8 @@ def plan(tours):
             broken.append(f"{rel}: …{problem}")
     if broken:
         errors.append("Описание тура неполное — должно кончаться на «Бронь в Telegram.» и содержать «от {цена}» (цена "
-                      "«от» из data.js); поправь description и og:description в странице:\n    " + "\n    ".join(broken))
+                      "«от» из data.js); поправь description в странице (og:description скрипт копирует из него):\n    "
+                      + "\n    ".join(broken))
     for rel in LEGAL:
         try:
             out[rel] = with_icons(read(rel))
@@ -335,10 +365,11 @@ def plan(tours):
     for page in sorted(ROOT.glob("ex/*/index.html")):
         rel = str(page.relative_to(ROOT))
         text = read(rel)
-        if len(EX_OG_RE.findall(text)) != 1:
+        if len(OG_LINE_RE.findall(text)) != 1 or not EX_OG_RE.search(text):
             errors.append(f"{rel}: нужна ровно одна строка og:image")
             continue
-        out[rel] = EX_OG_RE.sub(f'<meta property="og:image" content="{SITE}/assets/og/{HERO}.jpg">', text)
+        out[rel] = EX_OG_RE.sub(lambda m: f'<meta property="og:image" content="{SITE}/assets/og/{HERO}.jpg">\n' + OG_SIZE,
+                                text)
     pairs = [(SECTIONS[n][0], en_path(SECTIONS[n][0])) for n in ("index", "catalog", "afisha", "reviews")]
     pairs += [(f"/tour/{t['id']}", f"/en/tour/{t['id']}") for t in listed]
     out["sitemap.xml"] = sitemap(pairs)
@@ -352,26 +383,26 @@ def main():
     args = ap.parse_args()
     tours = load_tours()
     out, errors, warn = plan(tours)
+    for title, items in warn:
+        print(title, *items, sep="\n  ", file=sys.stderr)
+    if errors:  # до записи и удаления: английская копия сломанной страницы не пропадёт, sitemap не поведёт в пустоту
+        print(*errors, FIX_HINT, sep="\n", file=sys.stderr)
+        sys.exit(1)
     changed = [rel for rel, text in out.items() if not (ROOT / rel).is_file() or read(rel) != text]
     extra = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "en").rglob("*.html")
                    if str(p.relative_to(ROOT)) not in out) if (ROOT / "en").is_dir() else []
-    for title, items in warn:
-        print(title, *items, sep="\n  ", file=sys.stderr)
     if args.check:
         if changed or extra:
             print("Страницы разошлись с data.js — прогони tools/site_pages.py:", *changed,
                   *(f"{rel} — лишняя: тура нет в data.js или у него нет страницы" for rel in extra), sep="\n  ",
                   file=sys.stderr)
+            sys.exit(1)
     else:
         for rel in changed:
             (ROOT / rel).parent.mkdir(parents=True, exist_ok=True)
             (ROOT / rel).write_text(out[rel], encoding="utf-8", newline="\n")
         for rel in extra:
             (ROOT / rel).unlink()
-    if errors:
-        print(*errors, sep="\n", file=sys.stderr)
-    if errors or (args.check and (changed or extra)):
-        sys.exit(1)
     en_count = sum(rel.startswith("en/") for rel in out)
     done = "проверено, всё сходится" if args.check else (
         f"изменено файлов: {len(changed)}, удалено английских страниц: {len(extra)}")

@@ -2,10 +2,10 @@
 """Превью ссылок (og:image) и иконки сайта из логотипа.
 
 Превью — assets/og/ИМЯ.jpg для каждого фото туров из data.js (img тура) и для hero-cheow-lan (главная, каталог,
-разделы, оферта, политика, короткие ссылки /ex/): 1200×630, обрезка по центру до 1,905:1 (кадр по вертикали можно
-сдвинуть словарём FOCUS), затем LANCZOS. JPEG progressive без EXIF; качество от 85 вниз шагом 5, пока файл больше
-200 КБ (204 800 Б); не влезло при 60 — ошибка с именем фото. JPG, а не WebP: WhatsApp не показывает картинку тяжелее
-~300 КБ, а WebP понимают не все мессенджеры.
+разделы, короткие ссылки /ex/): 1200×630, обрезка по центру до 1,905:1 (кадр по вертикали можно сдвинуть словарём
+FOCUS), затем LANCZOS. JPEG progressive без EXIF; качество от 85 вниз шагом 5, пока файл больше 200 КБ (204 800 Б);
+не влезло при 60 — ошибка с именем фото. JPG, а не WebP: WhatsApp не показывает картинку тяжелее ~300 КБ, а WebP
+понимают не все мессенджеры.
 
 Иконки — из assets/brand/favicon.svg (скруглённый квадрат и знак из двух кривых): /favicon.ico (16, 32 и 48 px),
 /apple-touch-icon.png 180×180 — квадрат без прозрачных углов (iPhone скругляет сам), assets/brand/icon-192.png и
@@ -43,6 +43,7 @@ except ImportError:
 
 sys.dont_write_bytecode = True  # без tools/__pycache__ в репозитории сайта
 from hero_preload import tour_photos  # noqa: E402 — img туров из data.js, тот же разбор, что у предзагрузки фото шапки
+from img_variants import CHECK_TOL  # noqa: E402 — допуск цвета 8×8, один на скрипты фото
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "assets"
@@ -53,7 +54,6 @@ OG_MAX = 200 * 1024  # 204 800 Б
 QUALITY = range(85, 59, -5)  # 85, 80, … 60
 # сдвиг кадра по вертикали у фото выше 1,905:1: 0 — верх, 0,5 — центр (по умолчанию), 1 — низ
 FOCUS = {"rafting-atv": 0.25, "avatar-phangnga": 0.3}  # лицо гостя и скалы, а не руль и шляпа
-CHECK_TOL = 12  # средняя разница цвета 8×8 на канал (0–255), как в img_variants.py
 LOGO = ASSETS / "brand" / "favicon.svg"
 SS = 8  # сглаживание: рисуем в 8 раз крупнее и уменьшаем
 ICO = ROOT / "favicon.ico"
@@ -123,8 +123,6 @@ def diff(a, b):
 def og_problems(name):
     """Что не так с превью name; пусто — сходится с исходником."""
     path = OG / f"{name}.jpg"
-    if not source(name).is_file():
-        return [f"og/{name}.jpg: нет исходника assets/{name}.webp"]
     if not path.is_file():
         return [f"og/{name}.jpg: превью нет"]
     with Image.open(path) as im:
@@ -144,11 +142,18 @@ def og_problems(name):
     return [f"og/{name}.jpg: превью не от этого фото (цвет 8×8 расходится на {d:.0f} > {CHECK_TOL})"] if d > CHECK_TOL else []
 
 
-def page_refs():
-    """[(страница, имя файла превью)] — og:image страниц сайта на assets/og."""
-    pages = sorted(list(ROOT.glob("*.html")) + list(ROOT.glob("tour/*.html")) + list(ROOT.glob("en/**/*.html"))
-                   + list(ROOT.glob("ex/*/index.html")))
-    return [(str(p.relative_to(ROOT)), m.group(1)) for p in pages for m in OG_REF_RE.finditer(p.read_text(encoding="utf-8"))]
+def missing_refs():
+    """[«страница: og:image на assets/og/ИМЯ»] — og:image страниц сайта на превью, которого нет."""
+    pages = sorted([*ROOT.glob("*.html"), *ROOT.glob("tour/*.html"), *ROOT.glob("en/**/*.html"),
+                    *ROOT.glob("ex/*/index.html")])
+    return [f"{p.relative_to(ROOT)}: og:image на assets/og/{m.group(1)}" for p in pages
+            for m in OG_REF_RE.finditer(p.read_text(encoding="utf-8")) if not (OG / m.group(1)).is_file()]
+
+
+def extra_files(names):
+    """Файлы в assets/og, которых нет среди превью names."""
+    want = {f"{n}.jpg" for n in names}
+    return [f.name for f in sorted(OG.glob("*")) if f.name not in want] if OG.is_dir() else []
 
 
 # ---------- иконки ----------
@@ -357,11 +362,8 @@ def write_icons():
 
 def check(names):
     bad = [p for n in names for p in og_problems(n)]
-    want = {f"{n}.jpg" for n in names}
-    bad += [f"og/{f.name}: лишний файл — такого фото нет у туров и главной" for f in sorted(OG.glob("*"))
-            if f.name not in want] if OG.is_dir() else []
-    bad += [f"{page}: og:image на assets/og/{name} — файла нет" for page, name in page_refs()
-            if not (OG / name).is_file()]
+    bad += [f"og/{name}: лишний файл — такого фото нет у туров и главной" for name in extra_files(names)]
+    bad += [f"{ref} — файла нет" for ref in missing_refs()]
     return bad + icon_problems()
 
 
@@ -370,7 +372,7 @@ def build(names, asked):
     redo = [n for n in names if n in asked or og_problems(n)]
     for n in redo:
         (OG / f"{n}.jpg").write_bytes(encode(preview(n), n))
-    gone = [f.name for f in sorted(OG.glob("*")) if f.name not in {f"{n}.jpg" for n in names}]
+    gone = extra_files(names)
     for name in gone:
         (OG / name).unlink()
     icons = "icons" in asked or bool(icon_problems())
@@ -378,7 +380,7 @@ def build(names, asked):
         write_icons()
     print(f"превью: {len(names)}, пересобрано: {len(redo)} ({', '.join(redo) or '—'}); лишних удалено: {len(gone)}; "
           f"иконки: {'пересобраны' if icons else 'сходятся'}")
-    missing = [f"{page}: og:image на assets/og/{name}" for page, name in page_refs() if not (OG / name).is_file()]
+    missing = missing_refs()
     if missing:
         print("og:image страниц ведёт на несуществующее превью — прогони tools/site_pages.py:", *missing,
               sep="\n  ", file=sys.stderr)

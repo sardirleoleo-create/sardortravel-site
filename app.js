@@ -11,7 +11,8 @@
     ru: {
       title: 'Sardor Travel — экскурсии в Таиланде', title_catalog: 'Все экскурсии в Таиланде — Sardor Travel',
       title_fav: 'Избранное — Sardor Travel', title_nf: 'Страница не найдена — Sardor Travel',
-      title_tour: 'экскурсия от {p} | Sardor Travel',
+      title_tour: 'экскурсия от {p} | Sardor Travel', title_afisha: 'Афиша концертов на Пхукете и в Паттайе — Sardor Travel',
+      title_rev: 'Отзывы гостей{tour} — Sardor Travel',
       nav_catalog: 'Все экскурсии', nav_afisha: 'Афиша', nav_fav: 'Избранное', nav_contact: 'Связаться', chat: 'Чат с менеджером',
       footer_text: 'Экскурсии в Таиланде. Бронь и вопросы — менеджеру в Telegram (есть и WhatsApp), поддержка 24/7.',
       footer_soon: 'Новые страны — скоро',
@@ -71,7 +72,8 @@
     en: {
       title: 'Sardor Travel — tours in Thailand', title_catalog: 'All tours in Thailand — Sardor Travel',
       title_fav: 'Saved — Sardor Travel', title_nf: 'Page not found — Sardor Travel',
-      title_tour: 'tour from {p} | Sardor Travel',
+      title_tour: 'tour from {p} | Sardor Travel', title_afisha: 'Concerts in Phuket and Pattaya — Sardor Travel',
+      title_rev: 'Guest reviews{tour} — Sardor Travel',
       nav_catalog: 'All tours', nav_afisha: 'Concerts', nav_fav: 'Saved', nav_contact: 'Contact', chat: 'Chat with us',
       footer_text: 'Tours in Thailand. Bookings and questions — chat with our manager on Telegram (WhatsApp also available), 24/7 support.',
       footer_soon: 'New countries coming soon',
@@ -201,8 +203,7 @@
     if (HASH) { if (q) store('lang', q); return (q || store('lang')) === 'en' ? 'en' : 'ru'; }
     var c = current(), want = q || (c.en || store('lang') === 'en' ? 'en' : 'ru');
     if (paired(c.path) && (want === 'en') !== c.en) { store('lang', want); location.replace(verUrl(c.path, want === 'en') + noLang()); return null; }
-    var got = paired(c.path) ? (c.en ? 'en' : 'ru') : want;
-    store('lang', got); return got;
+    store('lang', want); return want;
   }
   var lang = getLang();
   if (!lang) return;
@@ -651,7 +652,7 @@
 
   function afishaPage(params) {
     var ru = lang === 'ru';
-    document.title = (ru ? 'Афиша концертов на Пхукете и в Паттайе' : 'Concerts in Phuket and Pattaya') + ' — Sardor Travel';
+    document.title = t('title_afisha');
     var body = events('', true);
     main.innerHTML = '<section class="page-head"><div class="wrap"><h1>' + (ru ? 'Афиша концертов' : 'Concerts') + '</h1><p class="lead">' +
       (ru ? 'Концерты русскоязычных артистов на Пхукете и в Паттайе.' : 'Russian-speaking artists live in Phuket and Pattaya.') + '</p></div></section>' +
@@ -664,7 +665,7 @@
     /* own — сколько отзывов откроется по этой ссылке; у тура без своих отзывов общие показываем без числа и без названия
        тура в заголовке: это не отзывы о нём (#13306) */
     var C = window.REV_COUNT || {}, own = x ? (C[tourId] || 0) : (window.REV_TOTAL || 0), named = x && own;
-    document.title = (ru ? 'Отзывы гостей' : 'Guest reviews') + (named ? ' — ' + L(x).name : '') + ' — Sardor Travel';
+    document.title = t('title_rev', { tour: named ? ' — ' + L(x).name : '' });
     var chips = TOURS.filter(function (z) { return C[z.id] && !(window.REV_ALIAS || {})[z.id]; }).sort(function (a, b) { return C[b.id] - C[a.id]; });
     var chip = function (id, label, n) { var q = new URLSearchParams(); if (id) q.set('tour', id); return '<a class="chip" href="' + href('/reviews', q) + '" aria-pressed="' + (id === tourId) + '">' + esc(label) + ' <small>' + n + '</small></a>'; };
     main.innerHTML = '<section class="page-head"><div class="wrap"><h1>' + (ru ? 'Отзывы гостей' : 'Guest reviews') + (named ? ': ' + esc(L(x).name) : '') + '</h1><p class="lead">' + (own ? '<span id="rev-total">' + revCount(own) + '</span> · ' + (ru ? 'настоящие сообщения из нашего открытого Telegram-чата' : 'real messages from our open Telegram chat') : (ru ? 'Настоящие сообщения из нашего открытого Telegram-чата' : 'Real messages from our open Telegram chat')) + '</p><div class="chips chips--scroll">' + chip('', ru ? 'Все' : 'All', window.REV_TOTAL || 0) + chips.map(function (z) { return chip(z.id, L(z).name, C[z.id]); }).join('') + '</div></div></section>' +
