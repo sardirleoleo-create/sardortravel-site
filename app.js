@@ -5,6 +5,7 @@
   // подключённые к CRM («Переписки»): иначе переписку и бронь не видно. Остальные метки — в аккаунт Sardor Travel.
   var PARTNER_TG = { yuliya: 'phuketjuli', yulia: 'phuketjuli', aziza: 'Aziza_Phuketur', duo: 'Phuket_Duo', duobek: 'Phuket_Duo', ramil: 'ExpatRamil', orlov: 'akeks_thai', maxfok: 'maxfok_phuket' };
   var WA = '66617843046';
+  var TAT = '34/03932'; // лицензия туроператора, как в подвале страниц
   var HASH = !!window.HASH_MODE;
   var T = {
     ru: {
@@ -12,8 +13,8 @@
       nav_catalog: 'Все экскурсии', nav_afisha: 'Афиша', nav_fav: 'Избранное', nav_contact: 'Связаться', chat: 'Чат с менеджером',
       footer_text: 'Экскурсии в Таиланде. Бронь и вопросы — менеджеру в Telegram (есть и WhatsApp), поддержка 24/7.',
       footer_soon: 'Новые страны — скоро',
-      hero_h1: 'Экскурсии <em>от своих людей</em> на месте',
-      hero_lead: 'Острова, джунгли и драйв в Таиланде. Выберите программу — менеджер подтвердит бронь в Telegram.',
+      hero_h1: 'Экскурсии на Пхукете <em>от своих людей</em>',
+      hero_lead: 'Острова, джунгли и драйв в Таиланде. Выберите программу — менеджер подтвердит бронь в Telegram или WhatsApp.',
       search_ph: 'Город или экскурсия', search_btn: 'Найти', search_label: 'Поиск экскурсий',
       soon: 'скоро', soon_country: 'Страна', destinations: 'Направления',
       cat_sea: 'Острова', cat_jungle: 'Джунгли', cat_drive: 'Драйв', cat_overnight: 'С ночёвкой', cat_show: 'Шоу и клубы', cat_city: 'Города и страны', cat_all: 'Все',
@@ -27,10 +28,10 @@
       w4: 'Без шопинга', w4p: 'Программы без навязанных заездов в магазины.',
       how: 'Как забронировать',
       s1: 'Выберите экскурсию', s1p: 'Дата и количество гостей — прямо на странице.',
-      s2: 'Нажмите «Забронировать»', s2p: 'Откроется Telegram с готовым сообщением менеджеру.',
+      s2: 'Нажмите «Забронировать»', s2p: 'Откроется Telegram или WhatsApp с готовым сообщением менеджеру.',
       s3: 'Получите подтверждение', s3p: 'Менеджер подтвердит место, время трансфера и итоговую цену.',
       faq: 'Частые вопросы',
-      q1: 'Как оплатить экскурсию?', a1: 'После подтверждения менеджер пришлёт в Telegram удобные способы оплаты. Онлайн-оплата картой на сайте появится скоро.',
+      q1: 'Как оплатить экскурсию?', a1: 'После подтверждения менеджер пришлёт в чате удобные способы оплаты. Онлайн-оплата картой на сайте появится скоро.',
       q2: 'Забирают ли из отеля?', a2: 'Во многих программах трансфер включён — смотрите блок «Что включено» на странице экскурсии. Точное время забора подтвердит менеджер.',
       q3: 'Можно с детьми?', a3: 'Да, на большинство программ. Цену для детей и ограничения по возрасту подскажет менеджер — укажите возраст детей при брони.',
       q4: 'На каком языке гид?', a4: 'Во многих программах гид русскоязычный — это указано в «Что включено». Если нужен английский, напишите менеджеру.',
@@ -47,13 +48,16 @@
       thailand: 'Таиланд', back: 'Назад',
       booking: 'Бронирование', date: 'Дата', other_date: 'Другая дата', adults: 'Взрослые', kids: 'Дети',
       kids_price: 'цену подскажет менеджер', total: 'Итого', total_kids: '+ дети по цене менеджера',
-      book: 'Забронировать в Telegram', wa_line: 'Удобнее WhatsApp? Пишите:', book_note: 'Бронь подтверждает менеджер в Telegram. Онлайн-оплата картой — скоро.',
+      book: 'Забронировать в Telegram', book_wa: 'Забронировать в WhatsApp', book_short: 'Забронировать',
+      book_note: 'Бронь подтверждает менеджер в чате. Онлайн-оплата картой — скоро.',
+      trust_tat: 'Лицензия TAT', trust_tat_no: '№', trust_chat: 'в чате гостей', trust_chat_open: 'Открытый чат гостей',
+      trust_rus: 'Русский гид', trust_rus_in: 'в {n} {w}', trust_rus_n: '— {n} {w}',
       highlights: 'Главное', program: 'Программа', included: 'Что включено', inc_ask: 'Состав услуг уточните у менеджера.',
       bring: 'Что взять с собой', similar: 'Похожие экскурсии', share: 'Поделиться', copied: 'Ссылка скопирована',
       ask: 'Есть вопрос по программе? Напишите — ответим в чате.', ask_btn: 'Спросить менеджера',
       wd: ['вс','пн','вт','ср','чт','пт','сб'],
-      msg: 'Здравствуйте! Хочу забронировать экскурсию «{name}».\nДата: {date}\nВзрослых: {a}\nДетей: {k}\nОтель: …',
-      msg_unit: 'Здравствуйте! Хочу забронировать «{name}».\nДата: {date}\n{u}: {q}\nОтель: …',
+      msg: 'Здравствуйте! Хочу забронировать экскурсию «{name}».\nДата: {date}\nВзрослых: {a}\nДетей: {k}\nИтого по сайту: {sum}\nОтель: …',
+      msg_unit: 'Здравствуйте! Хочу забронировать «{name}».\nДата: {date}\n{u}: {q}\nИтого по сайту: {sum}\nОтель: …',
       msg_q: 'Здравствуйте! Вопрос по экскурсии «{name}»: ',
       msg_general: 'Здравствуйте! Хочу подобрать экскурсию. Даты: … Гостей: … Отель: …',
       not_selected: 'не выбрана', not_found_tour: 'Такой экскурсии нет. Возможно, ссылка устарела.', to_home: 'На главную',
@@ -67,8 +71,8 @@
       nav_catalog: 'All tours', nav_afisha: 'Concerts', nav_fav: 'Saved', nav_contact: 'Contact', chat: 'Chat with us',
       footer_text: 'Tours in Thailand. Bookings and questions — chat with our manager on Telegram (WhatsApp also available), 24/7 support.',
       footer_soon: 'New countries coming soon',
-      hero_h1: 'Tours <em>by locals</em> who live here',
-      hero_lead: 'Islands, jungle and thrills in Thailand. Pick a tour — our manager confirms your booking on Telegram.',
+      hero_h1: 'Phuket tours <em>by locals</em> who live here',
+      hero_lead: 'Islands, jungle and thrills in Thailand. Pick a tour — our manager confirms your booking on WhatsApp or Telegram.',
       search_ph: 'City or tour', search_btn: 'Search', search_label: 'Search tours',
       soon: 'soon', soon_country: 'Country', destinations: 'Destinations',
       cat_sea: 'Islands', cat_jungle: 'Jungle', cat_drive: 'Thrills', cat_overnight: 'Overnight', cat_show: 'Shows & clubs', cat_city: 'Cities & countries', cat_all: 'All',
@@ -82,10 +86,10 @@
       w4: 'No shopping stops', w4p: 'Tours without forced stops at shops.',
       how: 'How to book',
       s1: 'Choose a tour', s1p: 'Pick the date and number of guests right on the page.',
-      s2: 'Tap “Book now”', s2p: 'Telegram opens with a ready message to our manager.',
+      s2: 'Tap “Book now”', s2p: 'WhatsApp or Telegram opens with a ready message to our manager.',
       s3: 'Get confirmation', s3p: 'The manager confirms your spot, pick-up time and final price.',
       faq: 'FAQ',
-      q1: 'How do I pay?', a1: 'Once your booking is confirmed, the manager sends payment options on Telegram. Online card payment on the site is coming soon.',
+      q1: 'How do I pay?', a1: 'Once your booking is confirmed, the manager sends payment options in the chat. Online card payment on the site is coming soon.',
       q2: 'Do you pick up from hotels?', a2: 'Many tours include hotel transfer — see “What’s included” on the tour page. The manager confirms the pick-up time.',
       q3: 'Can I bring children?', a3: 'Yes, on most tours. The manager will tell you the child price and any age limits — mention the children’s ages when booking.',
       q4: 'What language is the guide?', a4: 'Many tours have a Russian-speaking guide — see “What’s included”. If you need English, message our manager.',
@@ -102,13 +106,15 @@
       thailand: 'Thailand', back: 'Back',
       booking: 'Booking', date: 'Date', other_date: 'Other date', adults: 'Adults', kids: 'Children',
       kids_price: 'price on request', total: 'Total', total_kids: '+ children, price on request',
-      book: 'Book on Telegram', wa_line: 'Prefer WhatsApp? Message us:', book_note: 'Our manager confirms bookings on Telegram. Online card payment is coming soon.',
+      book: 'Book on Telegram', book_wa: 'Book on WhatsApp', book_short: 'Book now',
+      book_note: 'Our manager confirms your booking in the chat. Online card payment is coming soon.',
+      trust_tat: 'TAT licence', trust_tat_no: 'No.', trust_chat: 'in the guest chat', trust_chat_open: 'Open guest chat',
       highlights: 'Highlights', program: 'Itinerary', included: 'What’s included', inc_ask: 'Ask our manager for the list of inclusions.',
       bring: 'What to bring', similar: 'You might also like', share: 'Share', copied: 'Link copied',
       ask: 'Questions about the tour? Message us — we reply in the chat.', ask_btn: 'Ask a manager',
       wd: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],
-      msg: 'Hello! I’d like to book the tour “{name}”.\nDate: {date}\nAdults: {a}\nChildren: {k}\nHotel: …',
-      msg_unit: 'Hello! I’d like to book “{name}”.\nDate: {date}\n{u}: {q}\nHotel: …',
+      msg: 'Hello! I’d like to book the tour “{name}”.\nDate: {date}\nAdults: {a}\nChildren: {k}\nTotal on site: {sum}\nHotel: …',
+      msg_unit: 'Hello! I’d like to book “{name}”.\nDate: {date}\n{u}: {q}\nTotal on site: {sum}\nHotel: …',
       msg_q: 'Hello! A question about “{name}”: ',
       msg_general: 'Hello! I’d like help choosing a tour. Dates: … Guests: … Hotel: …',
       not_selected: 'not selected', not_found_tour: 'This tour doesn’t exist. The link may be out of date.', to_home: 'Home',
@@ -275,6 +281,12 @@
   document.addEventListener('click', function (ev) {
     var a = ev.target && ev.target.closest && ev.target.closest('a[href*="t.me/' + TG + '"]'); if (!a || !utmTag()) return;
     try { var url = new URL(a.href); a.href = tg(url.searchParams.get('text') || ''); } catch (e) {}
+  }, true);
+  /* то же для WhatsApp (#13337): ссылка в подвале получает «Здравствуйте! Хочу экскурсии #p_…»; кнопку брони перехват
+     тоже ловит — tagText срезает прежнюю метку, и текст остаётся тем же, что у Telegram */
+  document.addEventListener('click', function (ev) {
+    var a = ev.target && ev.target.closest && ev.target.closest('a[href*="wa.me/' + WA + '"]'); if (!a || !utmTag()) return;
+    try { var url = new URL(a.href); a.href = wa(url.searchParams.get('text') || ''); } catch (e) {}
   }, true);
   function icon(c, size) { return '<svg aria-hidden="true" width="' + (size || 24) + '" height="' + (size || 24) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICONS[c] + '</svg>'; }
   function href(path, params) { var qs = params && params.toString() ? '?' + params.toString() : ''; return (HASH ? '#' : '') + path + qs; }
@@ -452,7 +464,8 @@
       '<a class="tgwin__cta" href="' + C.url + '" target="_blank" rel="noopener">' + (ru ? 'Открыть чат и прочитать все отзывы' : 'Open the chat and read every review') + ' ↗</a>' +
     '</div>';
   }
-  /* число отзывов в чате (REV_CHAT_TOTAL) — только здесь: с подписью «в чате» и ссылкой на чат; на сайте их меньше (#13306) */
+  /* число отзывов в чате (REV_CHAT_TOTAL) — только в двух местах, здесь и в строке доверия trust(): с подписью «в чате»
+     и ссылкой на чат; на сайте их меньше (#13306) */
   function chatProof() {
     var C = window.REVIEWS_CHAT; if (!C) return '';
     var n = C.members.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '), rv = window.REV_CHAT_TOTAL, ru = lang === 'ru';
@@ -460,6 +473,22 @@
     return '<a class="proof" href="' + C.url + '" target="_blank" rel="noopener">' + TG_ICON.replace('width="18" height="18"', 'width="40" height="40"') +
       '<span><strong>' + esc(C.name) + '</strong><span>' + lead + ' · ' + (ru ? n + ' ' + plural(C.members, ['участник', 'участника', 'участников']) + '. Все отзывы — там, с фото и видео.' : n + ' members. All reviews are there, with photos and videos.') + '</span></span>' +
       '<span class="proof__btn">' + (ru ? 'Открыть чат' : 'Open chat') + ' ↗</span></a>';
+  }
+  /* строка доверия под заголовком главной (#13337): на телефоне — короткие подписи (.trust__s), с 600 px — полные
+     (.trust__l); высота — под 2 ряда при любом шрифте (style.css). Отзывы — правило chatProof: число только «в чате»
+     и внутри ссылки на чат, нет числа — «Открытый чат гостей». Русский гид — число туров с этой отметкой (badges) */
+  function trust() {
+    var C = window.REVIEWS_CHAT, rv = window.REV_CHAT_TOTAL, rus;
+    var full = function (s) { return '<span class="trust__l"> ' + s + '</span>'; };
+    var item = function (body) { return '<li>' + icon('check', 16) + body + '</li>'; };
+    if (lang === 'ru') {
+      var n = TOURS.filter(function (x) { return badges(x).indexOf('b_rus') >= 0; }).length;
+      rus = t('trust_rus') + full(t('trust_rus_in', { n: n, w: plural(n, ['программе', 'программах', 'программах']) })) +
+        '<span class="trust__s"> ' + t('trust_rus_n', { n: n, w: plural(n, ['тур', 'тура', 'туров']) }) + '</span>';
+    } else rus = t('w2');
+    return '<ul class="trust">' + item('<span>' + t('trust_tat') + full(t('trust_tat_no') + ' ' + TAT) + '</span>') +
+      (C ? item('<a href="' + C.url + '" target="_blank" rel="noopener">' + (rv ? revCount(rv) + full(t('trust_chat')) : t('trust_chat_open')) + '</a>') : '') +
+      item('<span>' + rus + '</span>') + item('<span>' + t('w4') + '</span>') + '</ul>';
   }
   /* на боевом сайте подгружаем настоящие сообщения из Telegram вместо текста */
   function liveReviews(root) {
@@ -534,7 +563,7 @@
     var topRecent = Math.min(recent.length, 2);
     var why = ['w1', 'w2', 'w3', 'w4'], whyIcon = ['pin', 'chat', 'bus', 'nobag'];
     main.innerHTML =
-      '<section class="hero"><div class="wrap"><h1>' + t('hero_h1') + '</h1><p class="lead">' + t('hero_lead') + '</p>' + searchForm('') + stories() + '</div></section>' +
+      '<section class="hero"><div class="wrap"><h1>' + t('hero_h1') + '</h1>' + trust() + '<p class="lead">' + t('hero_lead') + '</p>' + searchForm('') + stories() + '</div></section>' +
       '<div class="wrap">' +
       '<section class="section"><div class="cats">' + CATS.map(function (c) { var p = new URLSearchParams(); if (c !== 'all') p.set('cat', c); return '<a class="cat" href="' + href('/catalog', p) + '">' + icon(c) + t('cat_' + c) + '</a>'; }).join('') + '<a class="cat" href="' + href('/afisha') + '">' + icon('mic') + t('nav_afisha') + '</a></div></section>' +
       (recent.length ? '<section class="section">' + head(t('recent')) + rail(recent, topRecent) + '</section>' : '') +
@@ -640,6 +669,11 @@
     var hl = l.route.filter(function (r, i) { return i > 0 && i < l.route.length - 1; }).slice(0, 4);
     if (hl.length < 2) hl = l.route.slice(0, 4);
     var catP = new URLSearchParams(); catP.set('region', R.id);
+    /* бронь в двух каналах, один текст (#13337): в EN первым WhatsApp, кроме гостя партнёра со своим Telegram —
+       партнёр раздаёт ссылку, чтобы клиент писал ему; id="book-btn" — всегда Telegram */
+    var waFirst = lang === 'en' && tgUser() === TG;
+    var bookTg = '<a class="btn ' + (waFirst ? 'btn--ghost' : 'btn--lime') + '" id="book-btn" target="_blank" rel="noopener" href="#">' + t('book') + '</a>';
+    var bookWa = '<a class="btn ' + (waFirst ? 'btn--lime' : 'btn--ghost') + '" id="book-wa" target="_blank" rel="noopener" href="#">' + t('book_wa') + '</a>';
     main.innerHTML =
       '<div class="tour-hero"><img src="' + img(x.img) + '" alt="' + esc(l.name) + '" width="1200" height="800" fetchpriority="high">' +
         '<a class="round back" href="' + href('/catalog') + '" aria-label="' + t('back') + '"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></a>' +
@@ -667,12 +701,12 @@
         '<div class="book__row"><span class="book__label">' + (x.unit ? esc(x.unit.qty[lang]) : t('adults')) + '<small id="price-a"></small></span><div class="stepper"><button type="button" data-step="a" data-d="-1" aria-label="' + t('adults') + ' −1">−</button><output id="out-a" aria-live="polite"></output><button type="button" data-step="a" data-d="1" aria-label="' + t('adults') + ' +1">+</button></div></div>' +
         '<div class="book__row"' + (x.unit ? ' hidden' : '') + '><span class="book__label">' + t('kids') + '<small id="price-k"></small></span><div class="stepper"><button type="button" data-step="k" data-d="-1" aria-label="' + t('kids') + ' −1">−</button><output id="out-k" aria-live="polite"></output><button type="button" data-step="k" data-d="1" aria-label="' + t('kids') + ' +1">+</button></div></div>' +
         '<div class="total"><span>' + t('total') + '<br><small id="kids-note"></small></span><strong id="total"></strong></div>' +
-        '<a class="btn btn--lime" id="book-btn" target="_blank" rel="noopener" href="#">' + t('book') + '</a>' +
-        '<p class="book__note">' + t('book_note') + '</p><p class="book__wa">' + t('wa_line') + ' <a href="https://wa.me/66617843046" target="_blank" rel="noopener">+66 61 784 3046</a></p></aside>' +
+        (waFirst ? bookWa + bookTg : bookTg + bookWa) +
+        '<p class="book__note">' + t('book_note') + '</p></aside>' +
       '</div>' +
       '<section class="section">' + head(t('similar')) + grid(similar) + '</section>' +
       faq() + '</div>' +
-      '<div class="stickybar"><div><small>' + t('from') + '</small><strong>' + fmt(x.price) + '</strong></div><button class="btn" type="button" id="to-book">' + t('book') + '</button></div>';
+      '<div class="stickybar"><div><small id="sticky-label">' + t('total') + '</small><strong id="sticky-total"></strong></div><button class="btn" type="button" id="to-book">' + t('book_short') + '</button></div>';
     document.body.classList.add('has-sticky');
     document.getElementById('to-book').addEventListener('click', function () { document.getElementById('book').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     document.getElementById('share').addEventListener('click', function () {
@@ -693,11 +727,16 @@
       document.getElementById('price-a').textContent = fmt(o.a);
       var age = x.kidAge === undefined ? '4–11' : x.kidAge; if (x.unit) { state.k = 0; kidsKnown = false; }
       document.getElementById('price-k').textContent = kidsKnown ? (age ? (lang === 'ru' ? age + ' лет · ' : 'age ' + age + ' · ') : '') + fmt(o.c) : t('kids_price');
-      document.getElementById('total').textContent = fmt(state.a * o.a + (kidsKnown ? state.k * o.c : 0));
-      document.getElementById('kids-note').textContent = state.k && !kidsKnown ? t('total_kids') : '';
-      var nm = l.name + (opts.length > 1 ? ' (' + (o[lang] || o.ru) + ')' : '');
-      var bm = x.unit ? t('msg_unit', { name: nm, date: human(state.date), q: state.a, u: x.unit.qty[lang] }) : t('msg', { name: nm, date: human(state.date), a: state.a, k: state.k });
+      /* одна сумма — в форме, в нижней панели и в тексте обеих кнопок (#13337) */
+      var total = fmt(state.a * o.a + (kidsKnown ? state.k * o.c : 0)), note = state.k && !kidsKnown ? t('total_kids') : '';
+      document.getElementById('total').textContent = total;
+      document.getElementById('kids-note').textContent = note;
+      document.getElementById('sticky-label').textContent = t('total') + (note ? ' ' + note : '');
+      document.getElementById('sticky-total').textContent = total;
+      var nm = l.name + (opts.length > 1 ? ' (' + (o[lang] || o.ru) + ')' : ''), sum = total + (note ? ' ' + note : '');
+      var bm = x.unit ? t('msg_unit', { name: nm, date: human(state.date), q: state.a, u: x.unit.qty[lang], sum: sum }) : t('msg', { name: nm, date: human(state.date), a: state.a, k: state.k, sum: sum });
       document.getElementById('book-btn').href = tg(bm);
+      document.getElementById('book-wa').href = wa(bm);
     }
     main.querySelector('#book').addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
