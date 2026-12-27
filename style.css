@@ -338,7 +338,7 @@ button,input{font:inherit;color:inherit}
 .stickybar>div{flex:1;min-width:0}
 /* «Итого + дети по цене менеджера» — одной строкой, лишнее — многоточием (#13337) */
 .stickybar small{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.stickybar strong{display:block;font-size:20px;white-space:nowrap}
+.stickybar strong{font-size:20px}
 .stickybar .btn{flex:none}
 @media(min-width:960px){.stickybar{display:none}}
 body.has-sticky .chatfab{display:none}

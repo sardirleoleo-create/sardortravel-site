@@ -50,8 +50,8 @@
       kids_price: 'цену подскажет менеджер', total: 'Итого', total_kids: '+ дети по цене менеджера',
       book: 'Забронировать в Telegram', book_wa: 'Забронировать в WhatsApp', book_short: 'Забронировать',
       book_note: 'Бронь подтверждает менеджер в чате. Онлайн-оплата картой — скоро.',
-      trust_tat: 'Лицензия TAT', trust_tat_no: '№', trust_chat: 'в чате гостей', trust_chat_open: 'Открытый чат гостей',
-      trust_rus: 'Русский гид', trust_rus_in: 'в {n} {w}', trust_rus_n: '— {n} {w}',
+      trust_tat: 'Лицензия TAT', trust_tat_no: '№', trust_chat: 'в чате гостей', trust_chat_s: 'в чате', trust_chat_open: 'Открытый чат гостей',
+      trust_rus_in: 'в {n} {w}', trust_rus_n: '— {n} {w}',
       highlights: 'Главное', program: 'Программа', included: 'Что включено', inc_ask: 'Состав услуг уточните у менеджера.',
       bring: 'Что взять с собой', similar: 'Похожие экскурсии', share: 'Поделиться', copied: 'Ссылка скопирована',
       ask: 'Есть вопрос по программе? Напишите — ответим в чате.', ask_btn: 'Спросить менеджера',
@@ -108,7 +108,7 @@
       kids_price: 'price on request', total: 'Total', total_kids: '+ children, price on request',
       book: 'Book on Telegram', book_wa: 'Book on WhatsApp', book_short: 'Book now',
       book_note: 'Our manager confirms your booking in the chat. Online card payment is coming soon.',
-      trust_tat: 'TAT licence', trust_tat_no: 'No.', trust_chat: 'in the guest chat', trust_chat_open: 'Open guest chat',
+      trust_tat: 'TAT licence', trust_tat_no: 'No.', trust_chat: 'in the guest chat', trust_chat_s: 'in chat', trust_chat_open: 'Open guest chat',
       highlights: 'Highlights', program: 'Itinerary', included: 'What’s included', inc_ask: 'Ask our manager for the list of inclusions.',
       bring: 'What to bring', similar: 'You might also like', share: 'Share', copied: 'Link copied',
       ask: 'Questions about the tour? Message us — we reply in the chat.', ask_btn: 'Ask a manager',
@@ -469,7 +469,7 @@
   function chatProof() {
     var C = window.REVIEWS_CHAT; if (!C) return '';
     var n = C.members.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '), rv = window.REV_CHAT_TOTAL, ru = lang === 'ru';
-    var lead = rv ? revCount(rv) + (ru ? ' в чате гостей' : ' in the guest chat') : (ru ? 'Открытый чат гостей в Telegram' : 'Open guest chat on Telegram');
+    var lead = rv ? revCount(rv) + ' ' + t('trust_chat') : t('trust_chat_open') + (ru ? ' в Telegram' : ' on Telegram');
     return '<a class="proof" href="' + C.url + '" target="_blank" rel="noopener">' + TG_ICON.replace('width="18" height="18"', 'width="40" height="40"') +
       '<span><strong>' + esc(C.name) + '</strong><span>' + lead + ' · ' + (ru ? n + ' ' + plural(C.members, ['участник', 'участника', 'участников']) + '. Все отзывы — там, с фото и видео.' : n + ' members. All reviews are there, with photos and videos.') + '</span></span>' +
       '<span class="proof__btn">' + (ru ? 'Открыть чат' : 'Open chat') + ' ↗</span></a>';
@@ -480,14 +480,15 @@
   function trust() {
     var C = window.REVIEWS_CHAT, rv = window.REV_CHAT_TOTAL, rus;
     var full = function (s) { return '<span class="trust__l"> ' + s + '</span>'; };
+    var short = function (s) { return '<span class="trust__s"> ' + s + '</span>'; };
     var item = function (body) { return '<li>' + icon('check', 16) + body + '</li>'; };
     if (lang === 'ru') {
       var n = TOURS.filter(function (x) { return badges(x).indexOf('b_rus') >= 0; }).length;
-      rus = t('trust_rus') + full(t('trust_rus_in', { n: n, w: plural(n, ['программе', 'программах', 'программах']) })) +
-        '<span class="trust__s"> ' + t('trust_rus_n', { n: n, w: plural(n, ['тур', 'тура', 'туров']) }) + '</span>';
+      rus = t('b_rus') + full(t('trust_rus_in', { n: n, w: plural(n, ['программе', 'программах', 'программах']) })) +
+        short(t('trust_rus_n', { n: n, w: plural(n, ['тур', 'тура', 'туров']) }));
     } else rus = t('w2');
     return '<ul class="trust">' + item('<span>' + t('trust_tat') + full(t('trust_tat_no') + ' ' + TAT) + '</span>') +
-      (C ? item('<a href="' + C.url + '" target="_blank" rel="noopener">' + (rv ? revCount(rv) + full(t('trust_chat')) : t('trust_chat_open')) + '</a>') : '') +
+      (C ? item('<a href="' + C.url + '" target="_blank" rel="noopener">' + (rv ? revCount(rv) + short(t('trust_chat_s')) + full(t('trust_chat')) : t('trust_chat_open')) + '</a>') : '') +
       item('<span>' + rus + '</span>') + item('<span>' + t('w4') + '</span>') + '</ul>';
   }
   /* на боевом сайте подгружаем настоящие сообщения из Telegram вместо текста */
@@ -729,11 +730,12 @@
       document.getElementById('price-k').textContent = kidsKnown ? (age ? (lang === 'ru' ? age + ' лет · ' : 'age ' + age + ' · ') : '') + fmt(o.c) : t('kids_price');
       /* одна сумма — в форме, в нижней панели и в тексте обеих кнопок (#13337) */
       var total = fmt(state.a * o.a + (kidsKnown ? state.k * o.c : 0)), note = state.k && !kidsKnown ? t('total_kids') : '';
+      var tail = note ? ' ' + note : '';
       document.getElementById('total').textContent = total;
       document.getElementById('kids-note').textContent = note;
-      document.getElementById('sticky-label').textContent = t('total') + (note ? ' ' + note : '');
+      document.getElementById('sticky-label').textContent = t('total') + tail;
       document.getElementById('sticky-total').textContent = total;
-      var nm = l.name + (opts.length > 1 ? ' (' + (o[lang] || o.ru) + ')' : ''), sum = total + (note ? ' ' + note : '');
+      var nm = l.name + (opts.length > 1 ? ' (' + (o[lang] || o.ru) + ')' : ''), sum = total + tail;
       var bm = x.unit ? t('msg_unit', { name: nm, date: human(state.date), q: state.a, u: x.unit.qty[lang], sum: sum }) : t('msg', { name: nm, date: human(state.date), a: state.a, k: state.k, sum: sum });
       document.getElementById('book-btn').href = tg(bm);
       document.getElementById('book-wa').href = wa(bm);
