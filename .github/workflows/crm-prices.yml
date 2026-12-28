@@ -32,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --quiet --only-binary=:all: Pillow==12.3.0
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --only-binary=:all: --require-hashes -r tools/requirements-ci.txt
 
       - name: Цены из CRM
         env:
