@@ -909,7 +909,8 @@ window.EVENTS = [
     en: { title: "Kasta", sub: "Greatest hits — South-East Asia tour" } },
 ];
 /* Отзывы на сайте (#13306): числа — из того же набора, что показывается (window.REVIEWS), п.2б заменит их данными из CRM
-   вместе с reviews.json. REV_CHAT_TOTAL — отзывов в чате: на сайте только с подписью «в чате» и ссылкой на чат. */
+   вместе с reviews.json. REV_CHAT_TOTAL — отзывов в чате: на сайте только с подписью «в чате» и ссылкой на чат;
+   гостю с меткой партнёра — текстом без ссылки (#13347). */
 window.REV_CHAT_TOTAL = 565;
 window.REV_COUNT = {}; window.REVIEWS.forEach(function (r) { if (r.tour) window.REV_COUNT[r.tour] = (window.REV_COUNT[r.tour] || 0) + 1; });
 window.REV_TOTAL = window.REVIEWS.length; window.REV_VER = 2;
