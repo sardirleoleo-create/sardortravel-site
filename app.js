@@ -278,7 +278,7 @@
   function tgUser() { var u = utmGet().toLowerCase(); return Object.prototype.hasOwnProperty.call(PARTNER_TG, u) ? PARTNER_TG[u] : TG; }
   /* чат гостей (#13347): гостю с меткой партнёра ссылок туда нет — из чата он пишет менеджеру без #p_, и бронь уходит
      без партнёра. Метка — та же, что у текста брони (utmGet: адрес, память, cookie); отзывы, фото и числа остаются
-     текстом. Все ссылки на чат — только отсюда; в HTML их не вписывать (CRM tests/site_partner_chat_e2e.py, R4.2) */
+     текстом. Все ссылки на чат — только отсюда; в HTML их не вписывать (CRM tests/site_partner_chat_e2e.py) */
   function chatUrl(id) {
     var C = window.REVIEWS_CHAT;
     return C && C.url && !utmGet() ? C.url + (id ? '/' + id : '') : '';
@@ -414,7 +414,8 @@
     var ru = lang === 'ru', A = BASE, id = m.i, link = chatUrl(id);
     var tr = withTour && m.k && m.k.length ? byId(m.k[0]) : null;
     /* запасной набор (m.old — reviews.json нет): фото и аватарок гостей на сайте нет — буква вместо аватарки, без
-       альбома, ссылка «Открыть в Telegram» остаётся (#13306); m.g не трогаем — по нему отбираются отзывы главной */
+       альбома, ссылка «Открыть в Telegram» остаётся (#13306; гостю с меткой партнёра — нет, #13347); m.g не трогаем —
+       по нему отбираются отзывы главной */
     var fa = 'r' + id + 'a.webp', fm = function (k) { return 'r' + id + '-' + k + '.webp'; };
     var ava = m.a && !m.old ? '<img class="tgm__ava" src="' + A + fa + '" alt="" width="34" height="34" loading="lazy">' : '<span class="tgm__ava" style="background:linear-gradient(' + TG_AVA[m.c || 0] + ')" aria-hidden="true">' + esc((m.l || m.n.charAt(0) || '?').toUpperCase()) + '</span>';
     var media = '';
