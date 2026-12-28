@@ -9,7 +9,10 @@
   var HASH = !!window.HASH_MODE;
   var T = {
     ru: {
-      title: 'Sardor Travel — экскурсии в Таиланде',
+      title: 'Sardor Travel — экскурсии в Таиланде', title_catalog: 'Все экскурсии в Таиланде — Sardor Travel',
+      title_fav: 'Избранное — Sardor Travel', title_nf: 'Страница не найдена — Sardor Travel',
+      title_tour: 'экскурсия от {p} | Sardor Travel', title_afisha: 'Афиша концертов на Пхукете и в Паттайе — Sardor Travel',
+      title_rev: 'Отзывы гостей{tour} — Sardor Travel',
       nav_catalog: 'Все экскурсии', nav_afisha: 'Афиша', nav_fav: 'Избранное', nav_contact: 'Связаться', chat: 'Чат с менеджером',
       footer_text: 'Экскурсии в Таиланде. Бронь и вопросы — менеджеру в Telegram (есть и WhatsApp), поддержка 24/7.',
       footer_soon: 'Новые страны — скоро',
@@ -67,7 +70,10 @@
       bring_city: ['Удобная обувь', 'Одежда, закрывающая плечи и колени, — для храмов', 'Головной убор и вода', 'Наличные на личные расходы']
     },
     en: {
-      title: 'Sardor Travel — tours in Thailand',
+      title: 'Sardor Travel — tours in Thailand', title_catalog: 'All tours in Thailand — Sardor Travel',
+      title_fav: 'Saved — Sardor Travel', title_nf: 'Page not found — Sardor Travel',
+      title_tour: 'tour from {p} | Sardor Travel', title_afisha: 'Concerts in Phuket and Pattaya — Sardor Travel',
+      title_rev: 'Guest reviews{tour} — Sardor Travel',
       nav_catalog: 'All tours', nav_afisha: 'Concerts', nav_fav: 'Saved', nav_contact: 'Contact', chat: 'Chat with us',
       footer_text: 'Tours in Thailand. Bookings and questions — chat with our manager on Telegram (WhatsApp also available), 24/7 support.',
       footer_soon: 'New countries coming soon',
@@ -173,13 +179,34 @@
   (window.TOURS || []).forEach(function (t) { if ((t.cats || []).indexOf('sea') < 0 || /^yona-/.test(t.id)) return; ['ru', 'en'].forEach(function (lg) { LIMITS[lg][t.id] = (LIMITS[lg][t.id] || []).concat(SEA_LIMITS[lg]); }); });
   /* ---------- helpers ---------- */
   function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
-  /* язык: ?lang=ru|en (запоминается) → выбор, запомненный раньше (кнопки RU/EN) → русский; язык телефона не смотрим (#13306) */
+  /* язык — версия адреса (#13336): /en/… — английская, остальное — русская. Нужный язык: ?lang=ru|en → адрес /en/… →
+     выбор, запомненный раньше (кнопки RU/EN) → русский; язык телефона не смотрим (#13306). У страницы с парой (PAIRS и
+     тур из TOURS) нужный язык не тот, что у адреса, — location.replace на ту же страницу другой версии: те же
+     параметры без lang и #якорь, адреса с ?lang= в истории нет. Переход стоит до метки партнёра и меток рекламы —
+     их обработает новая страница, один раз. Адрес перехода — из пути страницы по белому списку, не из сырого адреса
+     (/en//example.com не уведёт с сайта). У страницы без пары (404, тура нет) перехода нет — нужный язык на месте */
+  var PAIRS = ['/', '/catalog', '/afisha', '/reviews', '/favorites'];
+  function paired(p) {
+    if (PAIRS.indexOf(p) >= 0) return true;
+    if (p.indexOf('/tour/') !== 0) return false;
+    var id; try { id = decodeURIComponent(p.slice(6)); } catch (e) { return false; }
+    return (window.TOURS || []).some(function (x) { return x.id === id; });
+  }
+  function verUrl(p, en) { return en ? (p === '/' ? '/en/' : '/en' + p) : p; }
+  /* параметры адреса без lang — как есть, байт в байт (метки партнёра и рекламы), и #якорь */
+  function noLang() {
+    var q = location.search.replace(/^\?/, '').split('&').filter(function (kv) { return kv && kv.split('=')[0] !== 'lang'; }).join('&');
+    return (q ? '?' + q : '') + location.hash;
+  }
   function getLang() {
-    var q = new URLSearchParams(location.search).get('lang');
-    if (q === 'ru' || q === 'en') { store('lang', q); return q; }
-    var s = store('lang'); return s === 'en' ? 'en' : 'ru';
+    var q = new URLSearchParams(location.search).get('lang'); if (q !== 'ru' && q !== 'en') q = null;
+    if (HASH) { if (q) store('lang', q); return (q || store('lang')) === 'en' ? 'en' : 'ru'; }
+    var c = current(), want = q || (c.en || store('lang') === 'en' ? 'en' : 'ru');
+    if (paired(c.path) && (want === 'en') !== c.en) { store('lang', want); location.replace(verUrl(c.path, want === 'en') + noLang()); return null; }
+    store('lang', want); return want;
   }
   var lang = getLang();
+  if (!lang) return;
   function t(k, v) { var s = (T[lang][k] != null ? T[lang][k] : T.ru[k]); if (v) Object.keys(v).forEach(function (x) { s = String(s).split('{' + x + '}').join(v[x]); }); return s; }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n) { return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ฿'; }
@@ -289,7 +316,8 @@
     try { var url = new URL(a.href); a.href = wa(url.searchParams.get('text') || ''); } catch (e) {}
   }, true);
   function icon(c, size) { return '<svg aria-hidden="true" width="' + (size || 24) + '" height="' + (size || 24) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICONS[c] + '</svg>'; }
-  function href(path, params) { var qs = params && params.toString() ? '?' + params.toString() : ''; return (HASH ? '#' : '') + path + qs; }
+  /* ссылки сайта: на английской версии — /en/… (главная — /en/) */
+  function href(path, params) { var qs = params && params.toString() ? '?' + params.toString() : ''; return HASH ? '#' + path + qs : verUrl(path, lang === 'en') + qs; }
   function byId(id) { return TOURS.filter(function (z) { return z.id === id; })[0]; }
   function region(id) { return REGIONS.filter(function (z) { return z.id === id; })[0]; }
   function badges(x) {
@@ -311,7 +339,6 @@
 
   function applyStatic() {
     document.documentElement.lang = lang;
-    document.title = t('title');
     document.querySelectorAll('[data-i18n]').forEach(function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
     document.querySelectorAll('.lang button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.lang === lang ? 'true' : 'false'); });
     document.querySelectorAll('[data-href]').forEach(function (a) { a.setAttribute('href', href(a.getAttribute('data-href'))); });
@@ -555,7 +582,9 @@
     }).join('') + '</div></section>';
   }
 
+  /* заголовок вкладки ставит каждая страница — тот же, что в <title> её файла (tools/site_pages.py, #13336) */
   function home() {
+    document.title = t('title');
     var hits = TOURS.filter(function (x) { return x.hit; }).concat(TOURS.filter(function (x) { return !x.hit; })).slice(0, 8);
     var early = EARLY.map(byId).filter(Boolean);
     var over = TOURS.filter(function (x) { return x.cats.indexOf('overnight') >= 0; });
@@ -584,6 +613,7 @@
     var cat = params.get('cat') || 'all', reg = params.get('region') || '', q = (params.get('q') || '').trim(),
       sort = params.get('sort') || 'pop', dur = params.get('dur') || 'any';
     var ql = q.toLowerCase();
+    document.title = t('title_catalog');
     var list = TOURS.filter(function (x) {
       if (cat !== 'all' && x.cats.indexOf(cat) < 0) return false;
       if (reg && x.regions.indexOf(reg) < 0) return false;
@@ -622,7 +652,7 @@
 
   function afishaPage(params) {
     var ru = lang === 'ru';
-    document.title = (ru ? 'Афиша концертов на Пхукете и в Паттайе' : 'Concerts in Phuket and Pattaya') + ' — Sardor Travel';
+    document.title = t('title_afisha');
     var body = events('', true);
     main.innerHTML = '<section class="page-head"><div class="wrap"><h1>' + (ru ? 'Афиша концертов' : 'Concerts') + '</h1><p class="lead">' +
       (ru ? 'Концерты русскоязычных артистов на Пхукете и в Паттайе.' : 'Russian-speaking artists live in Phuket and Pattaya.') + '</p></div></section>' +
@@ -635,7 +665,7 @@
     /* own — сколько отзывов откроется по этой ссылке; у тура без своих отзывов общие показываем без числа и без названия
        тура в заголовке: это не отзывы о нём (#13306) */
     var C = window.REV_COUNT || {}, own = x ? (C[tourId] || 0) : (window.REV_TOTAL || 0), named = x && own;
-    document.title = (ru ? 'Отзывы гостей' : 'Guest reviews') + (named ? ' — ' + L(x).name : '') + ' — Sardor Travel';
+    document.title = t('title_rev', { tour: named ? ' — ' + L(x).name : '' });
     var chips = TOURS.filter(function (z) { return C[z.id] && !(window.REV_ALIAS || {})[z.id]; }).sort(function (a, b) { return C[b.id] - C[a.id]; });
     var chip = function (id, label, n) { var q = new URLSearchParams(); if (id) q.set('tour', id); return '<a class="chip" href="' + href('/reviews', q) + '" aria-pressed="' + (id === tourId) + '">' + esc(label) + ' <small>' + n + '</small></a>'; };
     main.innerHTML = '<section class="page-head"><div class="wrap"><h1>' + (ru ? 'Отзывы гостей' : 'Guest reviews') + (named ? ': ' + esc(L(x).name) : '') + '</h1><p class="lead">' + (own ? '<span id="rev-total">' + revCount(own) + '</span> · ' + (ru ? 'настоящие сообщения из нашего открытого Telegram-чата' : 'real messages from our open Telegram chat') : (ru ? 'Настоящие сообщения из нашего открытого Telegram-чата' : 'Real messages from our open Telegram chat')) + '</p><div class="chips chips--scroll">' + chip('', ru ? 'Все' : 'All', window.REV_TOTAL || 0) + chips.map(function (z) { return chip(z.id, L(z).name, C[z.id]); }).join('') + '</div></div></section>' +
@@ -645,6 +675,7 @@
     fillRevs(main);
   }
   function favorites() {
+    document.title = t('title_fav');
     var list = favs.map(byId).filter(Boolean);
     main.innerHTML = '<section class="page-head"><div class="wrap"><h1>' + t('fav_h1') + '</h1></div></section><div class="wrap section">' +
       (list.length ? grid(list) : '<div class="empty"><p>' + t('fav_empty') + '</p><a class="btn" href="' + href('/catalog') + '">' + t('nav_catalog') + '</a></div>') + '</div>';
@@ -657,7 +688,7 @@
 
   function tour(id) {
     var x = byId(id);
-    if (!x) { main.innerHTML = '<div class="wrap section"><div class="empty"><p>' + t('not_found_tour') + '</p><a class="btn" href="' + href('/') + '">' + t('to_home') + '</a></div></div>'; return; }
+    if (!x) { document.title = t('title_nf'); main.innerHTML = '<div class="wrap section"><div class="empty"><p>' + t('not_found_tour') + '</p><a class="btn" href="' + href('/') + '">' + t('to_home') + '</a></div></div>'; return; }
     pushRecent(x.id);
     state.a = (x.unit && x.unit.def) || 2; state.k = 0;
     var l = L(x), R = region(x.regions[0]), fav = isFav(x.id), nrev = revsFor(x.id).length;
@@ -666,7 +697,7 @@
     if (!state.date) state.date = iso(nextDays()[0]);
     var opts = (window.PRICES || {})[x.id] || [];
     if (state.tour !== x.id) { state.tour = x.id; state.opt = 0; }
-    document.title = l.name + ' — Sardor Travel';
+    document.title = l.name + ' — ' + t('title_tour', { p: fmt(x.price) });
     var hl = l.route.filter(function (r, i) { return i > 0 && i < l.route.length - 1; }).slice(0, 4);
     if (hl.length < 2) hl = l.route.slice(0, 4);
     var catP = new URLSearchParams(); catP.set('region', R.id);
@@ -758,18 +789,21 @@
     if (!C) return h + '<p class="m0">' + (lang === 'ru' ? 'Условия отмены по этой программе менеджер пришлёт до оплаты.' : 'Our manager will send the cancellation terms before you pay.') + '</p></section>';
     return h + '<ul class="hl hl--plain">' + C[lang].map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul><p class="note">' + (lang === 'ru' ? 'Условия операторов-партнёров: катера, трансферы и гиды оплачиваются заранее.' : 'These are our partner operators’ terms: boats, transfers and guides are paid in advance.') + '</p></section>';
   }
-  function notFound() { main.innerHTML = '<div class="wrap section"><div class="empty"><p>' + (lang === 'ru' ? 'Такой страницы нет.' : 'Page not found.') + '</p><a class="btn" href="' + href('/') + '">' + t('to_home') + '</a></div></div>'; }
+  function notFound() { document.title = t('title_nf'); main.innerHTML = '<div class="wrap section"><div class="empty"><p>' + (lang === 'ru' ? 'Такой страницы нет.' : 'Page not found.') + '</p><a class="btn" href="' + href('/') + '">' + t('to_home') + '</a></div></div>'; }
 
   /* ---------- router ---------- */
+  /* path — страница без /en (версия — en), как в PAIRS и href() */
   function current() {
-    if (HASH) { var h = location.hash.replace(/^#/, '') || '/'; return { path: h.split('?')[0], params: new URLSearchParams(h.split('?')[1] || '') }; }
-    return { path: location.pathname.replace(/\/index\.html$/, '/').replace(/(.)\/$/, '$1') || '/', params: new URLSearchParams(location.search) };
+    if (HASH) { var h = location.hash.replace(/^#/, '') || '/'; return { path: h.split('?')[0], params: new URLSearchParams(h.split('?')[1] || ''), en: false }; }
+    var p = location.pathname.replace(/\/index\.html$/, '/').replace(/(.)\/$/, '$1') || '/', en = /^\/en(\/|$)/.test(p);
+    return { path: en ? p.slice(3) || '/' : p, params: new URLSearchParams(location.search), en: en };
   }
   function route(keepScroll) {
     if (HASH && location.hash && location.hash.indexOf('#/') !== 0 && main.innerHTML) return;
     document.body.classList.remove('has-sticky');
-    applyStatic();
     var c = current(), p = c.path;
+    if (!HASH && paired(p)) { lang = c.en ? 'en' : 'ru'; store('lang', lang); }
+    applyStatic();
     if (p.indexOf('/tour/') === 0) { tour(decodeURIComponent(p.slice(6))); fillRevs(main); }
     else if (p === '/catalog') catalog(c.params);
     else if (p === '/favorites') favorites();
@@ -810,7 +844,14 @@
     go(href('/catalog', p));
   });
   document.querySelectorAll('.lang button').forEach(function (b) {
-    b.addEventListener('click', function () { lang = b.dataset.lang; store('lang', lang); var y = window.scrollY; route(true); window.scrollTo(0, y); });
+    /* та же страница другой версии без перезагрузки: те же параметры без lang, прокрутка на месте; у страницы без
+       пары (404) — язык на месте, как раньше */
+    b.addEventListener('click', function () {
+      var c = current(), y = window.scrollY;
+      if (!HASH && paired(c.path)) { if (b.dataset.lang !== lang) history.pushState(null, '', verUrl(c.path, b.dataset.lang === 'en') + noLang()); }
+      else { lang = b.dataset.lang; store('lang', lang); }
+      route(true); window.scrollTo(0, y);
+    });
   });
   window.addEventListener(HASH ? 'hashchange' : 'popstate', function () { route(); });
   route();
