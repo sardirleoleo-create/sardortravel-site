@@ -10,8 +10,8 @@
 #    force, только если дерево отличается от ветки на GitHub, PR человеку (тело файлом, пункты — блоком кода). На
 #    свежем main изменений нет (PR уже слит) — PR не трогаем, шаг зелёный. GitHub отказал в PR — ссылка «Открыть PR»
 #    в сводке, шаг зелёный. Подозрительного нет и шаг 1 с кодом 0 — ветка crm/prices удаляется (PR закрывается), кроме
-#    случаев keep_branch скрипта цен: выгрузка без туров, туров без связей больше 5 или больше 20 %, ветка меняет
-#    тур без связей — тогда ветка цела, причина в сводке.
+#    признака сбоя выгрузки (keep_branch скрипта цен: без туров или туров меньше половины) — тогда ветка цела, причина в
+#    сводке; если ветка меняет туры, у которых в CRM сняли связи, — предупреждение в сводке и в начале тела PR.
 # В коммит идут только data.js, sitemap.xml и страницы *.html — то, что пишут скрипт цен и tools/site_pages.py.
 #   bash tools/crm_publish.sh pages — шаг «Сборка Pages»:
 # 3. Запрос сборки Pages — после пуша шага «Цены из CRM» или если последняя сборка Pages не с головы main и не идёт.
@@ -147,6 +147,16 @@ PY
     git checkout -q main
 elif keep="$(field "$TMP/safe.json" keep_branch)" && [ -n "$keep" ]; then
     note "Ветку $BRANCH не трогаю: $keep."
+    stale="$(field "$TMP/safe.json" branch_unlinked)"
+    if [ -n "$stale" ]; then
+        warn="Тур снят в CRM — не сливать без проверки: $stale (цены этих туров в ветке устарели)."
+        note "$warn"
+        number="$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty' || true)"
+        if [ -n "$number" ] && body="$(gh pr view "$number" --json body --jq .body)" && [ "${body#*"$warn"}" = "$body" ]; then
+            printf '%s\n\n%s\n' "$warn" "$body" > "$TMP/pr.md"
+            gh pr edit "$number" --body-file "$TMP/pr.md" || note "Тело PR не обновлено — предупреждение только в сводке."
+        fi
+    fi
 elif git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
     git push -q origin --delete "$BRANCH"
     note "Подозрительного нет — ветка $BRANCH удалена."

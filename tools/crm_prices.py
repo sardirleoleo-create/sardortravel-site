@@ -26,9 +26,10 @@
   оставляет «—»; версию ставит запуск без подозрительного или --mode all (ветка PR).
 - Режимы: --mode safe — подозрительный тур остаётся целиком как был (все его изменения — только через PR), остальные
   пишутся; --mode all — всё; --check — без записи, код 1 и список, если блок не равен выгрузке.
-- --branch data.js ветки PR: в сводке keep_branch — почему ветку PR не удалять, если подозрительного нет (выгрузка
-  без туров; туров без связей больше 5 или больше 20 % туров с CRM-вариантами; ветка меняет тур без связей); пусто —
-  ветку можно удалить.
+- --branch data.js ветки PR: в сводке keep_branch — почему ветку PR не удалять, если подозрительного нет: выгрузка
+  похожа на сбой (без туров или туров в ней меньше половины туров с CRM-вариантами в блоке ветки, без ветки — в блоке
+  main); пусто — ветку можно удалить. branch_unlinked — туры, которые ветка меняет, а в CRM у них сняты все связи (их
+  правка в ветке устарела: при сохранённой ветке — предупреждение в сводке и теле PR).
 - Правило «подозрительно» то же у полосы статуса «На сайте» в CRM; общий набор случаев — тесты CRM.
 - ?v= — «c» и первые 8 знаков sha256 записанного блока PRICES (не версии CRM): safe и all одной выгрузки дают разные
   ?v=. Версия CRM в заголовке блока — справка. Без изменений вариантов — ни одного файла.
@@ -338,21 +339,26 @@ def branch_block(path):
         return "?"
 
 
-def keep_branch(summary, export, block, branch):
-    """Почему ветку PR не удалять, когда подозрительного нет; пусто — удалять (PR закрывается)."""
+def keep_branch(export, block, branch):
+    """Почему ветку PR не удалять, когда подозрительного нет; пусто — удалять (PR закрывается). Держим только при
+    признаке сбоя выгрузки — относительном: тур без связей CRM больше не ведёт, его правка в ветке устарела."""
     if branch == "?":
         return "блок цен ветки не читается"
     if not export["tours"]:
         return "выгрузка CRM без туров — похоже на сбой"
-    unlinked = summary["unlinked"]
-    crm = [t for t, vs in block.items() if any(not v.get("m") for v in vs)]
-    if len(unlinked) > MASS_COUNT or (crm and len(unlinked) > len(crm) * MASS_SHARE):
-        return f"туров без связей в CRM {len(unlinked)} — похоже на сбой выгрузки"
-    if branch is not None:
-        hit = sorted(t for t in unlinked if branch.get(t) != block.get(t))
-        if hit:
-            return "ветка меняет туры без связей в CRM: " + ", ".join(hit)
+    ref = branch if isinstance(branch, dict) else block
+    crm = [t for t, vs in ref.items() if any(not v.get("m") for v in vs)]
+    have = len(set(export["tours"]) | set(export["problems"]))
+    if have * 2 < len(crm):
+        return f"в выгрузке CRM {have} туров из {len(crm)} — похоже на сбой"
     return ""
+
+
+def branch_unlinked(summary, block, branch):
+    """Туры, которые ветка меняет, а в CRM у них сняты все связи."""
+    if not isinstance(branch, dict):
+        return []
+    return sorted(t for t in summary["unlinked"] if branch.get(t) != block.get(t))
 
 
 def merged(block, result, mode):
@@ -400,7 +406,9 @@ def main():
         begin, end, block, first = read_block(js)
         site_ids = {t["id"] for t in site_pages.load_tours()}
         result, summary = plan(block, export, site_ids, first)
-        summary["keep_branch"] = keep_branch(summary, export, block, branch_block(args.branch))
+        branch = branch_block(args.branch)
+        summary["keep_branch"] = keep_branch(export, block, branch)
+        summary["branch_unlinked"] = branch_unlinked(summary, block, branch)
     except FetchError as e:
         print(f"Цены из CRM не получены: {e}. Ничего не записано.", file=sys.stderr)
         sys.exit(2)
