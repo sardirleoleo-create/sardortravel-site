@@ -9,8 +9,9 @@
 # 2. Подозрительный тур (правила — в tools/crm_prices.py) — ветка crm/prices от свежего main с --mode all, пуш с
 #    force, только если дерево отличается от ветки на GitHub, PR человеку (тело файлом, пункты — блоком кода). На
 #    свежем main изменений нет (PR уже слит) — PR не трогаем, шаг зелёный. GitHub отказал в PR — ссылка «Открыть PR»
-#    в сводке, шаг зелёный. Ветка crm/prices удаляется, только если шаг 1 с кодом 0 и нет ни подозрительных туров,
-#    ни туров без связей (пустая выгрузка не закрывает PR).
+#    в сводке, шаг зелёный. Подозрительного нет и шаг 1 с кодом 0 — ветка crm/prices удаляется (PR закрывается), кроме
+#    случаев keep_branch скрипта цен: выгрузка без туров, туров без связей больше 5 или больше 20 %, ветка меняет
+#    тур без связей — тогда ветка цела, причина в сводке.
 # В коммит идут только data.js, sitemap.xml и страницы *.html — то, что пишут скрипт цен и tools/site_pages.py.
 #   bash tools/crm_publish.sh pages — шаг «Сборка Pages»:
 # 3. Запрос сборки Pages — после пуша шага «Цены из CRM» или если последняя сборка Pages не с головы main и не идёт.
@@ -75,12 +76,17 @@ git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 rm -f "$PUSHED"
 
 # ── 1. безопасное — в main ──
+branch=()
+if git fetch -q origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" 2>/dev/null; then
+    git show "refs/remotes/origin/$BRANCH:data.js" > "$TMP/branch-data.js" 2>/dev/null || : > "$TMP/branch-data.js"
+    branch=(--branch "$TMP/branch-data.js")
+fi
 safe=0
 for attempt in 1 2; do
     git fetch -q origin main
     git checkout -q -B main origin/main
     set +e
-    "$PY" tools/crm_prices.py --mode safe --summary "$TMP/safe.json"
+    "$PY" tools/crm_prices.py --mode safe --summary "$TMP/safe.json" ${branch[@]+"${branch[@]}"}
     safe=$?
     set -e
     if [ "$safe" -ne 0 ] || git diff --quiet; then
@@ -125,7 +131,9 @@ s = json.load(open(sys.argv[1]))
 lines = ["Подозрительные изменения цен из каталога CRM — в main сами не ушли (скачок больше чем вдвое, новый вариант "
          "с ценой не по туру, «от» больше чем вдвое или удаление). Тур с подозрительным изменением ждёт здесь целиком.",
          "", "Перед сливом проверьте полосу «На сайте» в CRM (Админка → Каталог экскурсий): цену могли уже исправить — "
-         "тогда следующий запуск обновит или удалит эту ветку.", "", "Подозрительно:", "```"] + s["suspicious"] + ["```"]
+         "тогда следующий запуск обновит эту ветку или удалит её (ветка остаётся, только если выгрузка CRM похожа на "
+         "сбой или ветка меняет тур, у которого в CRM сняли все связи).", "", "Подозрительно:", "```"]
+lines += s["suspicious"] + ["```"]
 if s["changes"]:
     lines += ["", "Остальное в этой ветке:", "```"] + s["changes"] + ["```"]
 open(sys.argv[2], "w").write("\n".join(lines) + "\n")
@@ -137,8 +145,8 @@ PY
         note "GitHub не создал PR (настройка «Allow GitHub Actions to create and approve pull requests»). Открыть PR: https://github.com/$REPO/compare/main...$BRANCH"
     fi
     git checkout -q main
-elif [ "$(field "$TMP/safe.json" unlinked)" != "" ]; then
-    note "Есть туры без связей в CRM — ветку $BRANCH не трогаю."
+elif keep="$(field "$TMP/safe.json" keep_branch)" && [ -n "$keep" ]; then
+    note "Ветку $BRANCH не трогаю: $keep."
 elif git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
     git push -q origin --delete "$BRANCH"
     note "Подозрительного нет — ветка $BRANCH удалена."

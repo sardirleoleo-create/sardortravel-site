@@ -15,13 +15,21 @@
   подписью ручного, — остаются как есть и называются в сводке (problems, unlinked); остальные туры пишутся.
   Тур выгрузки, которого нет в data.js (window.TOURS), — предупреждение и пропуск.
 - Подозрительный тур (решение по туру целиком): a или c варианта изменились больше чем вдвое; «от» тура (самый
-  дешёвый вариант без x, ручные тоже) изменилось больше чем вдвое — так ловится и снятие x; добавленный вариант в туре,
-  где уже были CRM-варианты, с ценой вне [наименьшая прежняя / 2, наибольшая прежняя × 2]; в туре есть удаление, а за
-  запуск убрано больше 5 CRM-вариантов или больше 20 % CRM-вариантов сайта, или блок ещё ни разу не публиковался из
-  CRM («Версия CRM: —»). Ровно вдвое — не подозрительно; null ↔ число у детской — тоже.
+  дешёвый вариант без x, ручные тоже) изменилось больше чем вдвое — так ловится и снятие x; детская больше взрослой
+  того же варианта (равна — норма), в том числе «уточните» → число; добавленный вариант с a вне [наименьшая / 2,
+  наибольшая × 2] прежних a тура без x (ручные тоже) или с c вне того же диапазона прежних детских; переименование
+  (пара «убран, добавлен» за запуск с тем же o, при неоднозначности — с той же подписью EN) — как изменение цены
+  этой пары; в туре есть удаление, а за запуск убрано больше 5 CRM-вариантов или больше 20 % CRM-вариантов сайта, или
+  блок ещё ни разу не публиковался из CRM («Версия CRM: —»). Ровно вдвое — не подозрительно; null ↔ число у детской —
+  не скачок.
+- «Версия CRM: —» держится, пока safe-запуск оставляет подозрительное: такой запуск пишет безопасное, но в заголовке
+  оставляет «—»; версию ставит запуск без подозрительного или --mode all (ветка PR).
 - Режимы: --mode safe — подозрительный тур остаётся целиком как был (все его изменения — только через PR), остальные
   пишутся; --mode all — всё; --check — без записи, код 1 и список, если блок не равен выгрузке.
-- Правило «подозрительно» то же у полосы статуса CRM (app/services/site_status.py); общий набор случаев — тесты CRM.
+- --branch data.js ветки PR: в сводке keep_branch — почему ветку PR не удалять, если подозрительного нет (выгрузка
+  без туров; туров без связей больше 5 или больше 20 % туров с CRM-вариантами; ветка меняет тур без связей); пусто —
+  ветку можно удалить.
+- Правило «подозрительно» то же у полосы статуса «На сайте» в CRM; общий набор случаев — тесты CRM.
 - ?v= — «c» и первые 8 знаков sha256 записанного блока PRICES (не версии CRM): safe и all одной выгрузки дают разные
   ?v=. Версия CRM в заголовке блока — справка. Без изменений вариантов — ни одного файла.
 
@@ -209,6 +217,36 @@ def same(a, b):
     return {k: a.get(k) for k in VARIANT_KEYS} == {k: b.get(k) for k in VARIANT_KEYS}
 
 
+def _prices(variants, key):
+    """Прежние цены тура для диапазона нового варианта: взрослые — без x, детские — все не null; ручные — тоже."""
+    return [v[key] for v in variants if isinstance(v.get(key), int) and v[key] > 0 and not (key == "a" and v.get("x"))]
+
+
+def in_range(value, prices):
+    """value в [наименьшая / 2, наибольшая × 2]; прежних цен нет — да."""
+    return not prices or min(prices) / JUMP <= value <= max(prices) * JUMP
+
+
+def child_over(v):
+    """Детская больше взрослой того же варианта (равна — норма)."""
+    return v.get("c") is not None and v["c"] > v["a"]
+
+
+def renames(before, after):
+    """Переименования за запуск: {новая подпись: прежний вариант} — пара «убран, добавлен» с тем же o, при
+    неоднозначности — с той же подписью EN. Не сопоставилось — вариант новый."""
+    left, out = [ru for ru in before if ru not in after], {}
+    for ru, v in after.items():
+        if ru in before or not left:
+            continue
+        same_o = [g for g in left if before[g].get("o") == v["o"]]
+        pick = same_o if len(same_o) == 1 else [g for g in (same_o or left) if before[g].get("en") == v["en"]]
+        if len(pick) == 1:
+            out[ru] = before[pick[0]]
+            left.remove(pick[0])
+    return out
+
+
 def money(n):
     return "—" if n is None else f"{n:,}".replace(",", " ")
 
@@ -255,16 +293,21 @@ def plan(block, export, site_ids, first=False):
             summary["problems"][tour] = f"подпись «{hit[0]}» у CRM-варианта и у ручного — смените подпись в CRM"
             continue
         changes, bad = [], False
-        prices = [v["a"] for v in before.values() if isinstance(v.get("a"), int)]
+        base_a, base_c, renamed = _prices(old, "a"), _prices(old, "c"), renames(before, after)
         for ru, v in after.items():
             was = before.get(ru)
-            if was is None:
+            if was is None and ru in renamed:
+                was = renamed[ru]
+                changes.append(f"{tour} · {ru}: вместо «{was['ru']}», {money(was.get('a'))} → {money(v['a'])} ฿")
+                bad = bad or jump(was.get("a"), v["a"]) or jump(was.get("c"), v["c"]) or child_over(v)
+            elif was is None:
                 changes.append(f"{tour} · {ru}: добавлен, {money(v['a'])} ฿")
-                bad = bad or (bool(prices) and not min(prices) / JUMP <= v["a"] <= max(prices) * JUMP)
+                bad = (bad or not in_range(v["a"], base_a) or (v["c"] is not None and not in_range(v["c"], base_c))
+                       or child_over(v))
             elif not same(was, v):
                 text, jumped = _change(tour, ru, was, v)
                 changes.append(text)
-                bad = bad or jumped
+                bad = bad or jumped or child_over(v)
         gone = [ru for ru in before if ru not in after]
         changes += [f"{tour} · {ru}: убран" for ru in gone]
         if not changes:
@@ -283,6 +326,33 @@ def plan(block, export, site_ids, first=False):
     summary["changed_tours"] = sorted(k for k, t in tours.items() if not t["bad"])
     summary["suspicious_tours"] = sorted(k for k, t in tours.items() if t["bad"])
     return {k: (t["new"], t["bad"]) for k, t in tours.items()}, summary
+
+
+def branch_block(path):
+    """Блок PRICES ветки PR: None — ветки нет; «?» — файл не читается (ветку тогда не трогаем)."""
+    if not path:
+        return None
+    try:
+        return read_block(Path(path).read_text(encoding="utf-8"))[2]
+    except (OSError, ValueError, DataError):
+        return "?"
+
+
+def keep_branch(summary, export, block, branch):
+    """Почему ветку PR не удалять, когда подозрительного нет; пусто — удалять (PR закрывается)."""
+    if branch == "?":
+        return "блок цен ветки не читается"
+    if not export["tours"]:
+        return "выгрузка CRM без туров — похоже на сбой"
+    unlinked = summary["unlinked"]
+    crm = [t for t, vs in block.items() if any(not v.get("m") for v in vs)]
+    if len(unlinked) > MASS_COUNT or (crm and len(unlinked) > len(crm) * MASS_SHARE):
+        return f"туров без связей в CRM {len(unlinked)} — похоже на сбой выгрузки"
+    if branch is not None:
+        hit = sorted(t for t in unlinked if branch.get(t) != block.get(t))
+        if hit:
+            return "ветка меняет туры без связей в CRM: " + ", ".join(hit)
+    return ""
 
 
 def merged(block, result, mode):
@@ -321,6 +391,7 @@ def main():
     ap.add_argument("--mode", choices=("safe", "all"), default="safe")
     ap.add_argument("--check", action="store_true", help="только проверить: код 1, если блок не равен выгрузке")
     ap.add_argument("--summary", help="сводка JSON в этот файл")
+    ap.add_argument("--branch", help="data.js ветки PR: решение keep_branch в сводке")
     args = ap.parse_args()
     try:
         export = load_export(args.file)
@@ -329,6 +400,7 @@ def main():
         begin, end, block, first = read_block(js)
         site_ids = {t["id"] for t in site_pages.load_tours()}
         result, summary = plan(block, export, site_ids, first)
+        summary["keep_branch"] = keep_branch(summary, export, block, branch_block(args.branch))
     except FetchError as e:
         print(f"Цены из CRM не получены: {e}. Ничего не записано.", file=sys.stderr)
         sys.exit(2)
@@ -344,7 +416,10 @@ def main():
                   sep="\n", file=sys.stderr)
             sys.exit(1)
     elif new_block != block:
-        text = render(new_block, export["version"])
+        # До первой публикации и с подозрительным, оставленным в PR, — заголовок с «—»: удержанное удаление и дальше
+        # подозрительно, пока его не примет человек (слив ветки PR, --mode all) или CRM не уберёт подозрительное
+        keep_first = first and args.mode == "safe" and summary["suspicious_tours"]
+        text = render(new_block, "—" if keep_first else export["version"])
         v = "c" + hashlib.sha256(text.encode("utf-8")).hexdigest()[:8]
         (ROOT / "data.js").write_text(js[:begin] + text + js[end:], encoding="utf-8", newline="\n")
         for page in pages():
