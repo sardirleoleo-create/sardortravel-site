@@ -276,6 +276,18 @@
     var i = text.indexOf('\n'); return i < 0 ? text + ' ' + g : text.slice(0, i) + ' ' + g + text.slice(i);
   }
   function tgUser() { var u = utmGet().toLowerCase(); return Object.prototype.hasOwnProperty.call(PARTNER_TG, u) ? PARTNER_TG[u] : TG; }
+  /* чат гостей (#13347): гостю с меткой партнёра ссылок туда нет — из чата он пишет менеджеру без #p_, и бронь уходит
+     без партнёра. Метка — та же, что у текста брони (utmGet: адрес, память, cookie); отзывы, фото и числа остаются
+     текстом. Все ссылки на чат — только отсюда; в HTML их не вписывать (CRM tests/site_partner_chat_e2e.py) */
+  function chatUrl(id) {
+    var C = window.REVIEWS_CHAT;
+    return C && C.url && !utmGet() ? C.url + (id ? '/' + id : '') : '';
+  }
+  /* блок со ссылкой на чат (url — из chatUrl) или тот же блок текстом, тегом tag */
+  function chatEl(tag, cls, url, inner) {
+    var c = cls ? ' class="' + cls + '"' : '';
+    return url ? '<a' + c + ' href="' + url + '" target="_blank" rel="noopener">' + inner + '</a>' : '<' + tag + c + '>' + inner + '</' + tag + '>';
+  }
   /* ---------- метки рекламы utm_source…utm_term (#13306): только в память браузера на 30 дней, без cookie; последний
      переход с метками заменяет прежние. В сообщение и на страницу не попадают — их прочтут п.4 плана и Метрика.
      Партнёрский ?utm= — выше, его не трогаем ---------- */
@@ -375,7 +387,7 @@
   function review(r, withTour) {
     var p = r.date.split('-'), when = MONTHS[lang][+p[1] - 1] + ' ' + p[0], tr = r.tour ? byId(r.tour) : null;
     var guest = r.name === 'Гость из чата', nm = guest && lang === 'en' ? 'Guest from our chat' : r.name;
-    var C = window.REVIEWS_CHAT || {}, link = C.url && r.msg ? C.url + '/' + r.msg : '';
+    var link = r.msg ? chatUrl(r.msg) : '';
     var initial = guest ? '' : esc(r.name.charAt(0));
     return '<figure class="review" data-msg="' + (r.msg || '') + '">' +
       '<figcaption class="review__head"><span class="review__ava' + (guest ? ' review__ava--guest' : '') + '" aria-hidden="true">' + (initial || icon('chat', 16)) + '</span>' +
@@ -399,18 +411,21 @@
   function plural(n, f) { var a = n % 10, b = n % 100; return f[a === 1 && b !== 11 ? 0 : a >= 2 && a <= 4 && (b < 10 || b >= 20) ? 1 : 2]; }
   /* одна запись отзыва: {i:id, n:имя, c:цвет, l:буква, a:есть аватар, t:время, r:реакции, x:текст, k:[экскурсии], g:{w,h,t:[[left,top,w,h,видео]]}, old:старые имена файлов} */
   function tgMsg(m, withTour, hideDay) {
-    var C = window.REVIEWS_CHAT || {}, ru = lang === 'ru', A = BASE, id = m.i, link = C.url ? C.url + '/' + id : '';
+    var ru = lang === 'ru', A = BASE, id = m.i, link = chatUrl(id);
     var tr = withTour && m.k && m.k.length ? byId(m.k[0]) : null;
     /* запасной набор (m.old — reviews.json нет): фото и аватарок гостей на сайте нет — буква вместо аватарки, без
-       альбома, ссылка «Открыть в Telegram» остаётся (#13306); m.g не трогаем — по нему отбираются отзывы главной */
+       альбома, ссылка «Открыть в Telegram» остаётся (#13306; гостю с меткой партнёра — нет, #13347); m.g не трогаем —
+       по нему отбираются отзывы главной */
     var fa = 'r' + id + 'a.webp', fm = function (k) { return 'r' + id + '-' + k + '.webp'; };
     var ava = m.a && !m.old ? '<img class="tgm__ava" src="' + A + fa + '" alt="" width="34" height="34" loading="lazy">' : '<span class="tgm__ava" style="background:linear-gradient(' + TG_AVA[m.c || 0] + ')" aria-hidden="true">' + esc((m.l || m.n.charAt(0) || '?').toUpperCase()) + '</span>';
     var media = '';
     if (!m.old && m.g && m.g.t && m.g.t.length) {
-      media = '<a class="tgm__album" href="' + link + '" target="_blank" rel="noopener" style="aspect-ratio:' + m.g.w + '/' + m.g.h + '" aria-label="' + (ru ? 'Фото и видео — открыть в Telegram' : 'Photos and videos — open on Telegram') + '">' + m.g.t.map(function (t, k) {
+      var ratio = ' style="aspect-ratio:' + m.g.w + '/' + m.g.h + '"', tiles = m.g.t.map(function (t, k) {
         var st = 'left:' + (t[0] / m.g.w * 100) + '%;top:' + (t[1] / m.g.h * 100) + '%;width:' + (t[2] / m.g.w * 100) + '%;height:' + (t[3] / m.g.h * 100) + '%';
         return '<span class="tgm__tile" style="' + st + '"><img src="' + A + fm(k) + '" alt="" loading="lazy">' + (t[4] ? PLAY + (t[4] !== 'v' ? '<span class="tgm__dur">' + esc(t[4]) + '</span>' : '') : '') + '</span>';
-      }).join('') + '</a>';
+      }).join('');
+      /* гостю с меткой партнёра (#13347) — те же фото, но не ссылка в чат */
+      media = link ? '<a class="tgm__album" href="' + link + '" target="_blank" rel="noopener"' + ratio + ' aria-label="' + (ru ? 'Фото и видео — открыть в Telegram' : 'Photos and videos — open on Telegram') + '">' + tiles + '</a>' : '<div class="tgm__album"' + ratio + '>' + tiles + '</div>';
     }
     var reacts = m.r && m.r.length ? '<span class="tgm__reacts">' + m.r.map(function (x) { var e = x.replace(/\d+$/, ''), n = x.slice(e.length); if (e === '❤') e = '❤️'; return '<span class="tgm__react"><i>' + esc(e) + '</i>' + n + '</span>'; }).join('') + '</span>' : '';
     var long = m.x.length > 360;
@@ -476,34 +491,38 @@
     var C = window.REVIEWS_CHAT; if (!C) return '';
     var sp = function (n) { return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }, ru = lang === 'ru';
     var sub = ru ? sp(C.members) + ' ' + plural(C.members, ['участник', 'участника', 'участников']) + (C.online ? ', ' + sp(C.online) + ' в сети' : '') : sp(C.members) + ' members' + (C.online ? ', ' + sp(C.online) + ' online' : '');
-    var A = BASE;
+    var A = BASE, url = chatUrl();
+    /* гостю с меткой партнёра (#13347) шапка и закреп — текстом, без поля «Сообщение» и кнопки «Открыть чат…» */
     return '<div class="tgwin">' +
-      '<a class="tgwin__top" href="' + C.url + '" target="_blank" rel="noopener">' +
+      chatEl('div', 'tgwin__top', url,
         '<span class="tgwin__pill tgwin__back"><svg width="12" height="20" viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' +
         '<span class="tgwin__pill tgwin__title"><strong>' + esc(C.name) + '</strong><small>' + sub + '</small></span>' +
-        '<img class="tgwin__ava" src="' + A + 'chat-ava.webp" alt="" width="44" height="44"></a>' +
-      (C.pinned ? '<a class="tgwin__pin" href="' + C.url + '" target="_blank" rel="noopener"><i></i><img src="' + A + 'chat-ava.webp" alt="" width="34" height="34"><span><b>' + (ru ? 'Закреплённое сообщение' : 'Pinned message') + '</b><span>' + esc(C.pinned) + '</span></span></a>' : '') +
+        '<img class="tgwin__ava" src="' + A + 'chat-ava.webp" alt="" width="44" height="44">') +
+      (C.pinned ? chatEl('div', 'tgwin__pin', url, '<i></i><img src="' + A + 'chat-ava.webp" alt="" width="34" height="34"><span><b>' + (ru ? 'Закреплённое сообщение' : 'Pinned message') + '</b><span>' + esc(C.pinned) + '</span></span>') : '') +
       '<div class="tgwin__body" data-revs=\'' + esc(JSON.stringify(opts)) + '\'><div class="tgwin__loading">' + (ru ? 'Загружаем сообщения из чата…' : 'Loading chat messages…') + '</div></div><div class="tgwin__more"></div>' +
-      '<a class="tgwin__input" href="' + C.url + '" target="_blank" rel="noopener">' +
+      (url ? '<a class="tgwin__input" href="' + url + '" target="_blank" rel="noopener">' +
         '<span class="tgwin__circle"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.9-8.9a3.7 3.7 0 0 1 5.2 5.2l-8.9 8.9a1.8 1.8 0 0 1-2.6-2.6l8.2-8.2" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg></span>' +
         '<span class="tgwin__field">' + (ru ? 'Сообщение' : 'Message') + '</span>' +
         '<span class="tgwin__circle"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg></span></a>' +
-      '<a class="tgwin__cta" href="' + C.url + '" target="_blank" rel="noopener">' + (ru ? 'Открыть чат и прочитать все отзывы' : 'Open the chat and read every review') + ' ↗</a>' +
+      '<a class="tgwin__cta" href="' + url + '" target="_blank" rel="noopener">' + (ru ? 'Открыть чат и прочитать все отзывы' : 'Open the chat and read every review') + ' ↗</a>' : '') +
     '</div>';
   }
   /* число отзывов в чате (REV_CHAT_TOTAL) — только в двух местах, здесь и в строке доверия trust(): с подписью «в чате»
-     и ссылкой на чат; на сайте их меньше (#13306) */
+     и ссылкой на чат; на сайте их меньше (#13306). Гостю с меткой партнёра — текстом без ссылки, без «Все отзывы —
+     там» и кнопки «Открыть чат» (#13347) */
   function chatProof() {
     var C = window.REVIEWS_CHAT; if (!C) return '';
-    var n = C.members.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '), rv = window.REV_CHAT_TOTAL, ru = lang === 'ru';
+    var n = C.members.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '), rv = window.REV_CHAT_TOTAL, ru = lang === 'ru', url = chatUrl();
     var lead = rv ? revCount(rv) + ' ' + t('trust_chat') : t('trust_chat_open') + (ru ? ' в Telegram' : ' on Telegram');
-    return '<a class="proof" href="' + C.url + '" target="_blank" rel="noopener">' + TG_ICON.replace('width="18" height="18"', 'width="40" height="40"') +
-      '<span><strong>' + esc(C.name) + '</strong><span>' + lead + ' · ' + (ru ? n + ' ' + plural(C.members, ['участник', 'участника', 'участников']) + '. Все отзывы — там, с фото и видео.' : n + ' members. All reviews are there, with photos and videos.') + '</span></span>' +
-      '<span class="proof__btn">' + (ru ? 'Открыть чат' : 'Open chat') + ' ↗</span></a>';
+    return chatEl('div', 'proof', url, TG_ICON.replace('width="18" height="18"', 'width="40" height="40"') +
+      '<span><strong>' + esc(C.name) + '</strong><span>' + lead + ' · ' + (ru ? n + ' ' + plural(C.members, ['участник', 'участника', 'участников']) + '.' : n + ' members.') +
+        (url ? (ru ? ' Все отзывы — там, с фото и видео.' : ' All reviews are there, with photos and videos.') : '') + '</span></span>' +
+      (url ? '<span class="proof__btn">' + (ru ? 'Открыть чат' : 'Open chat') + ' ↗</span>' : ''));
   }
   /* строка доверия под заголовком главной (#13337): на телефоне — короткие подписи (.trust__s), с 600 px — полные
      (.trust__l); высота — под 2 ряда при любом шрифте (style.css). Отзывы — правило chatProof: число только «в чате»
-     и внутри ссылки на чат, нет числа — «Открытый чат гостей». Русский гид — число туров с этой отметкой (badges) */
+     и внутри ссылки на чат, нет числа — «Открытый чат гостей»; гостю с меткой партнёра — текстом без ссылки (#13347).
+     Русский гид — число туров с этой отметкой (badges) */
   function trust() {
     var C = window.REVIEWS_CHAT, rv = window.REV_CHAT_TOTAL, rus;
     var full = function (s) { return '<span class="trust__l"> ' + s + '</span>'; };
@@ -515,14 +534,14 @@
         short(t('trust_rus_n', { n: n, w: plural(n, ['тур', 'тура', 'туров']) }));
     } else rus = t('w2');
     return '<ul class="trust">' + item('<span>' + t('trust_tat') + full(t('trust_tat_no') + ' ' + TAT) + '</span>') +
-      (C ? item('<a href="' + C.url + '" target="_blank" rel="noopener">' + (rv ? revCount(rv) + short(t('trust_chat_s')) + full(t('trust_chat')) : t('trust_chat_open')) + '</a>') : '') +
+      (C ? item(chatEl('span', '', chatUrl(), rv ? revCount(rv) + short(t('trust_chat_s')) + full(t('trust_chat')) : t('trust_chat_open'))) : '') +
       item('<span>' + rus + '</span>') + item('<span>' + t('w4') + '</span>') + '</ul>';
   }
   /* на боевом сайте подгружаем настоящие сообщения из Telegram вместо текста */
   function liveReviews(root) {
     if (HASH || !('IntersectionObserver' in window)) return;
-    var C = window.REVIEWS_CHAT; if (!C) return;
-    var slug = C.url.split('/').pop();
+    var url = chatUrl(); if (!url) return;   /* гостю с меткой партнёра виджет чата не встраиваем (#13347) */
+    var slug = url.split('/').pop();
     var io = new IntersectionObserver(function (es) {
       es.forEach(function (e) {
         if (!e.isIntersecting) return; io.unobserve(e.target);
