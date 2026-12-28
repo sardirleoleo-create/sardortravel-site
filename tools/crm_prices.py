@@ -1,0 +1,343 @@
+#!/usr/bin/env python3
+"""Цены из каталога CRM в блок PRICES файла data.js.
+
+Цены и варианты туров меняют в CRM: Админка → Каталог экскурсий → карточка позиции → блок «На сайте». CRM отдаёт
+открытую выгрузку {"version", "tours": {тур: [{ru, en, a, c, o[, x]}]}, "problems": {тур: текст}}; скрипт переносит её
+в блок между метками /* PRICES: BEGIN … */ и /* PRICES: END */ (тур на строку, ключи ru, en, a, c, o, x, m) и пишет новое
+?v= у style.css, app.js и data.js во всех русских страницах. Дальше — tools/site_pages.py (цены в страницах, en/).
+
+Правила:
+- Строгая схема выгрузки: только version, tours, problems; вариант — только ru, en, a, c, o, x; a — целое
+  1…1 000 000, c — целое того же диапазона или null, o — 0…999, x — 1 или нет; подписи 1–120 знаков без служебных
+  символов, < > " \\, «/*» и «*/»; id тура — [a-z0-9-]{1,60}. Нарушение — код 1, ничего не записано.
+- Ручные варианты ("m": 1) скрипт не трогает: остаются байт в байт. Порядок на карточке — o, затем подпись RU.
+- Подпись CRM-варианта совпала с подписью ручного варианта того же тура — код 1, ничего не записано.
+- Тур из problems, тур без вариантов в выгрузке (все связи в CRM сняты) — остаётся как есть и называется в сводке.
+  Тур выгрузки, которого нет в data.js (window.TOURS), — предупреждение и пропуск.
+- Подозрительно: a или c изменились больше чем вдвое (ровно вдвое — нет; null ↔ число — нет); убрано за запуск больше
+  5 CRM-вариантов или больше 20 % CRM-вариантов сайта — тогда подозрительны все удаления запуска.
+- Режимы: --mode safe — пишет только неподозрительное (подозрительный вариант остаётся прежним); --mode all — всё;
+  --check — без записи, код 1 и список, если блок не равен выгрузке.
+- ?v= — «c» и первые 8 знаков sha256 записанного блока PRICES (не версии CRM): safe и all одной выгрузки дают разные
+  ?v=. Версия CRM в заголовке блока — справка. Без изменений вариантов — ни одного файла.
+
+Источник — переменная CRM_PRICES_URL (по умолчанию выгрузка CRM ниже) или --file путь.json; не больше 1 МБ, 15 с.
+Сводка — --summary путь.json и текст в $GITHUB_STEP_SUMMARY, если он задан.
+Коды: 0 — записано или без изменений; 1 — данные или схема; 2 — сеть или ответ CRM (не 200, не JSON, больше 1 МБ,
+дольше 15 с).
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import sys
+import unicodedata
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+sys.dont_write_bytecode = True                    # импорт site_pages — без tools/__pycache__ в копии сайта
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_pages  # noqa: E402
+
+ROOT = site_pages.ROOT
+DEFAULT_URL = "https://sardb.alexai.company/api/v1/public/site-prices"
+MAX_BYTES = 1_000_000
+TIMEOUT = 15
+PRICE_MAX = 1_000_000
+SORT_MAX = 999
+LABEL_MAX = 120
+TOUR_RE = re.compile(r"[a-z0-9-]{1,60}")
+HEX_RE = re.compile(r"[0-9a-f]{64}")
+BAD_CATS = {"Cc", "Cf", "Zl", "Zp", "Cs", "Co", "Cn"}
+BAD_CHARS = set('<>"\\')
+VARIANT_KEYS = ("ru", "en", "a", "c", "o", "x")
+BLOCK_KEYS = VARIANT_KEYS + ("m",)
+JUMP = 2
+MASS_COUNT, MASS_SHARE = 5, 0.2
+BEGIN, END = "/* PRICES: BEGIN", "/* PRICES: END */"
+OPEN = "window.PRICES = {"
+HEADER = ('/* PRICES: BEGIN — пишет tools/crm_prices.py из каталога CRM (Админка → Каталог экскурсий → «На сайте»). '
+          'Варианты без "m" руками не править; "m": 1 — ручной вариант, скрипт его не трогает. a — взрослый, c — ребёнок '
+          '(null — «уточните»; возраст — kidAge), o — порядок на карточке, x: 1 — не участвует в «от». '
+          'Версия CRM (справка, ни с чем не сверяется): {version} */')
+V_RE = re.compile(r"(/(?:style\.css|app\.js|data\.js)\?v=)[A-Za-z0-9._-]+")
+
+
+class DataError(Exception):
+    """Код 1: выгрузка или блок не годятся."""
+
+
+class FetchError(Exception):
+    """Код 2: сеть или ответ CRM."""
+
+
+def label_ok(s):
+    return (isinstance(s, str) and 1 <= len(s) <= LABEL_MAX and s == s.strip() and "/*" not in s and "*/" not in s
+            and not any(ch in BAD_CHARS or unicodedata.category(ch) in BAD_CATS for ch in s))
+
+
+def is_int(v, low, high):
+    return type(v) is int and low <= v <= high
+
+
+def check_export(data):
+    """Строгая схема выгрузки; нарушение — DataError со списком."""
+    errors = []
+    if not isinstance(data, dict) or set(data) != {"version", "tours", "problems"}:
+        raise DataError("выгрузка — не объект ровно с полями version, tours, problems")
+    if not (isinstance(data["version"], str) and HEX_RE.fullmatch(data["version"])):
+        errors.append("version — не 64 знака hex")
+    if not isinstance(data["tours"], dict) or not isinstance(data["problems"], dict):
+        raise DataError("tours или problems — не объект")
+    for tour, text in data["problems"].items():
+        if not TOUR_RE.fullmatch(tour) or not isinstance(text, str) or not 1 <= len(text) <= 300 \
+                or any(unicodedata.category(ch) in BAD_CATS for ch in text):
+            errors.append(f"problems: {tour[:70]!r} — не по схеме")
+    for tour, variants in data["tours"].items():
+        if not TOUR_RE.fullmatch(tour):
+            errors.append(f"tours: id тура {tour[:70]!r} не по схеме")
+            continue
+        if not isinstance(variants, list) or not variants:
+            errors.append(f"{tour}: варианты — не непустой список")
+            continue
+        seen = set()
+        for n, v in enumerate(variants, 1):
+            where = f"{tour}, вариант {n}"
+            if not isinstance(v, dict) or not set(v) <= set(VARIANT_KEYS) or not {"ru", "en", "a", "c", "o"} <= set(v):
+                errors.append(f"{where}: поля не ru, en, a, c, o[, x]")
+                continue
+            if not (label_ok(v["ru"]) and label_ok(v["en"])):
+                errors.append(f"{where}: подпись не по правилам (1–{LABEL_MAX} знаков, без служебных символов, "
+                              f"< > \" \\, «/*» и «*/»)")
+            if not is_int(v["a"], 1, PRICE_MAX) or not (v["c"] is None or is_int(v["c"], 1, PRICE_MAX)):
+                errors.append(f"{where}: цена не целое 1…{PRICE_MAX}")
+            if not is_int(v["o"], 0, SORT_MAX) or ("x" in v and (type(v["x"]) is not int or v["x"] != 1)):
+                errors.append(f"{where}: o не 0…{SORT_MAX} или x не 1")
+            if v.get("ru") in seen:
+                errors.append(f"{where}: подпись {v['ru']!r} дважды")
+            seen.add(v.get("ru"))
+    if errors:
+        raise DataError("выгрузка не по схеме:\n  " + "\n  ".join(errors))
+
+
+def fetch(url):
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"Accept": "application/json"}),
+                                    timeout=TIMEOUT) as r:
+            if r.status != 200:
+                raise FetchError(f"CRM ответила {r.status}")
+            body = r.read(MAX_BYTES + 1)
+    except urllib.error.HTTPError as e:
+        raise FetchError(f"CRM ответила {e.code}") from None
+    except (urllib.error.URLError, OSError) as e:
+        raise FetchError(f"CRM не ответила: {type(e).__name__}") from None
+    if len(body) > MAX_BYTES:
+        raise FetchError("ответ CRM больше 1 МБ")
+    try:
+        return json.loads(body.decode("utf-8"))
+    except ValueError:
+        raise FetchError("ответ CRM — не JSON") from None
+
+
+def load_export(path):
+    if path:
+        body = Path(path).read_bytes()
+        if len(body) > MAX_BYTES:
+            raise FetchError("файл выгрузки больше 1 МБ")
+        try:
+            return json.loads(body.decode("utf-8"))
+        except ValueError:
+            raise FetchError("файл выгрузки — не JSON") from None
+    return fetch(os.environ.get("CRM_PRICES_URL") or DEFAULT_URL)
+
+
+# ── блок в data.js ───────────────────────────────────────────────────────
+
+def read_block(js):
+    """(начало блока, конец блока, {тур: варианты}) текущего data.js."""
+    begin = js.find(BEGIN)
+    end = js.find(END, begin + 1)
+    if begin < 0 or end < 0 or js.count(BEGIN) != 1:
+        raise DataError("в data.js нет блока /* PRICES: BEGIN … */ … /* PRICES: END */ (или их несколько)")
+    seg = js[begin:end]
+    at = seg.find("\n" + OPEN)
+    if at < 0:
+        raise DataError("в блоке PRICES нет строки window.PRICES = {")
+    try:
+        block = json.loads(seg[at + len("\nwindow.PRICES = "):].rstrip().rstrip(";"))
+    except ValueError as e:
+        raise DataError(f"блок PRICES в data.js — не JSON: {e}") from None
+    if not isinstance(block, dict) or not all(isinstance(vs, list) and all(isinstance(v, dict) and set(v) <= set(BLOCK_KEYS)
+                                                                         for v in vs) for vs in block.values()):
+        raise DataError("блок PRICES в data.js не по схеме: туры — списки вариантов с ключами ru, en, a, c, o, x, m")
+    return begin, end + len(END), block
+
+
+def render(block, version):
+    """Текст блока: заголовок, тур на строку, метка конца. «/» внутри JSON — как «\\/»."""
+    rows = []
+    for tour, variants in block.items():
+        vs = [{k: v[k] for k in BLOCK_KEYS if k in v} for v in variants]
+        rows.append(f"  {json.dumps(tour)}: " + json.dumps(vs, ensure_ascii=False, separators=(", ", ": ")))
+    body = "\n".join([OPEN, ",\n".join(rows), "};"]).replace("/", "\\/")
+    return "\n".join([HEADER.format(version=version), body, END])
+
+
+# ── слияние ──────────────────────────────────────────────────────────────
+
+def jump(old, new):
+    return bool(old) and bool(new) and (new > old * JUMP or old > new * JUMP)
+
+
+def same(a, b):
+    return {k: a.get(k) for k in VARIANT_KEYS} == {k: b.get(k) for k in VARIANT_KEYS}
+
+
+def money(n):
+    return "—" if n is None else f"{n:,}".replace(",", " ")
+
+
+def plan(block, export, site_ids):
+    """{тур: (новые варианты «all», новые «safe»)}, сводка. Ручные — как есть; порядок — o, затем подпись."""
+    crm_total = sum(1 for vs in block.values() for v in vs if not v.get("m"))
+    out, changes, removed, summary = {}, [], [], {"problems": {}, "unlinked": [], "skipped": [], "manual": []}
+    summary["manual"] = [f"{t} · {v['ru']}" for t, vs in block.items() for v in vs if v.get("m")]
+    clash = []
+    for tour in list(block) + [t for t in export["tours"] if t not in block]:
+        old = block.get(tour, [])
+        manual = [v for v in old if v.get("m")]
+        if tour in export["problems"]:
+            summary["problems"][tour] = export["problems"][tour]
+            continue
+        if tour not in export["tours"]:
+            if any(not v.get("m") for v in old):
+                summary["unlinked"].append(tour)
+            continue
+        if tour not in site_ids:
+            summary["skipped"].append(tour)
+            continue
+        new = export["tours"][tour]
+        hit = sorted({v["ru"] for v in new} & {v["ru"] for v in manual})
+        clash += [f"{tour}: подпись «{ru}» у CRM-варианта и у ручного" for ru in hit]
+        before = {v["ru"]: v for v in old if not v.get("m")}
+        after = {v["ru"]: v for v in new}
+        for ru, v in after.items():
+            was = before.get(ru)
+            if was is None:
+                changes.append((tour, ru, f"{tour} · {ru}: добавлен, {money(v['a'])} ฿", False))
+            elif not same(was, v):
+                bad = jump(was.get("a"), v["a"]) or jump(was.get("c"), v["c"])
+                text = (f"{tour} · {ru}: {money(was.get('a'))} → {money(v['a'])} ฿" if was.get("a") != v["a"] else
+                        f"{tour} · {ru}: детская {money(was.get('c'))} → {money(v['c'])} ฿" if was.get("c") != v["c"]
+                        else f"{tour} · {ru}: подпись EN, порядок или «от»")
+                changes.append((tour, ru, text, bad))
+        removed += [(tour, ru) for ru in before if ru not in after]
+        out[tour] = (old, before, after)
+    if clash:
+        raise DataError("подпись CRM-варианта совпала с ручным вариантом — смените подпись в CRM:\n  " + "\n  ".join(clash))
+    mass = len(removed) > MASS_COUNT or (crm_total and len(removed) > crm_total * MASS_SHARE)
+    changes += [(t, ru, f"{t} · {ru}: убран", bool(mass)) for t, ru in removed]
+    bad = {(t, ru) for t, ru, _, b in changes if b}
+    result = {}
+    for tour, (old, before, after) in out.items():
+        manual = [v for v in old if v.get("m")]
+        safe = [before[ru] if (tour, ru) in bad and ru in before else v for ru, v in after.items()]
+        safe += [v for ru, v in before.items() if ru not in after and (tour, ru) in bad]
+        order = (lambda vs: sorted(manual + [_clean(v) for v in vs], key=lambda v: (v["o"], v["ru"])))
+        result[tour] = (order(list(after.values())), order(safe))
+    summary["changes"] = [text for _, _, text, b in changes if not b]
+    summary["suspicious"] = [text for _, _, text, b in changes if b]
+    summary["changed_tours"] = sorted({t for t, _, _, b in changes if not b})
+    summary["suspicious_tours"] = sorted({t for t, _, _, b in changes if b})
+    return result, summary
+
+
+def _clean(v):
+    return {k: v[k] for k in VARIANT_KEYS if k in v}
+
+
+def merged(block, result, mode):
+    new = {}
+    for tour, variants in block.items():
+        new[tour] = result[tour][0 if mode == "all" else 1] if tour in result else variants
+    for tour, pair in result.items():
+        if tour not in new:
+            new[tour] = pair[0 if mode == "all" else 1]
+    return {t: vs for t, vs in new.items() if vs}
+
+
+def pages():
+    return sorted([*ROOT.glob("*.html"), *(ROOT / "tour").glob("*.html")])
+
+
+def report(summary, wrote, mode, version, v):
+    lines = [f"Цены из CRM ({mode}): " + (f"записано, ?v={v}" if wrote else "без изменений")]
+    for title, key in (("Изменено", "changes"), ("Подозрительно — только через PR", "suspicious")):
+        if summary[key]:
+            lines.append(f"{title}:")
+            lines += [f"  {x}" for x in summary[key]]
+    if summary["problems"]:
+        lines.append("Туры с проблемой — на сайте как есть:")
+        lines += [f"  {t}: {p}" for t, p in summary["problems"].items()]
+    if summary["unlinked"]:
+        lines.append("Туры без связей в CRM — на сайте прежние цены: " + ", ".join(summary["unlinked"]))
+    if summary["skipped"]:
+        lines.append("Туры из CRM, которых нет на сайте (пропущены): " + ", ".join(summary["skipped"]))
+    lines.append(f"На сайте без позиции CRM: {len(summary['manual'])} — " + ", ".join(summary["manual"]))
+    lines.append(f"Версия CRM: {version}")
+    return "\n".join(lines)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Цены из каталога CRM в блок PRICES data.js и ?v= страниц.")
+    ap.add_argument("--file", help="выгрузка из файла вместо CRM_PRICES_URL")
+    ap.add_argument("--mode", choices=("safe", "all"), default="safe")
+    ap.add_argument("--check", action="store_true", help="только проверить: код 1, если блок не равен выгрузке")
+    ap.add_argument("--summary", help="сводка JSON в этот файл")
+    args = ap.parse_args()
+    try:
+        export = load_export(args.file)
+        check_export(export)
+        js = (ROOT / "data.js").read_text(encoding="utf-8")
+        begin, end, block = read_block(js)
+        site_ids = {t["id"] for t in site_pages.load_tours()}
+        result, summary = plan(block, export, site_ids)
+    except FetchError as e:
+        print(f"Цены из CRM не получены: {e}. Ничего не записано.", file=sys.stderr)
+        sys.exit(2)
+    except DataError as e:
+        print(f"Цены из CRM не записаны: {e}", file=sys.stderr)
+        sys.exit(1)
+    mode = "all" if args.check else args.mode
+    new_block = merged(block, result, mode)
+    wrote, v = False, None
+    if args.check:
+        if new_block != block:
+            print("Блок PRICES не равен выгрузке CRM — прогони tools/crm_prices.py:",
+                  *(summary["changes"] + summary["suspicious"]), sep="\n  ", file=sys.stderr)
+            sys.exit(1)
+    elif new_block != block:
+        text = render(new_block, export["version"])
+        v = "c" + hashlib.sha256(text.encode("utf-8")).hexdigest()[:8]
+        (ROOT / "data.js").write_text(js[:begin] + text + js[end:], encoding="utf-8", newline="\n")
+        for page in pages():
+            html = page.read_text(encoding="utf-8")
+            fresh = V_RE.sub(lambda m: m.group(1) + v, html)
+            if fresh != html:
+                page.write_text(fresh, encoding="utf-8", newline="\n")
+        wrote = True
+    text = report(summary, wrote, "check" if args.check else args.mode, export["version"], v)
+    print(text)
+    if args.summary:
+        Path(args.summary).write_text(json.dumps({**summary, "wrote": wrote, "v": v, "version": export["version"],
+                                                  "manual_count": len(summary["manual"])}, ensure_ascii=False),
+                                      encoding="utf-8")
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+            f.write("```\n" + text + "\n```\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,52 @@
+# Цены сайта из каталога CRM: CRM запускает этот workflow через 30–60 с после правки цены или блока «На сайте»
+# (workflow_dispatch без входных параметров), запасной запуск — по расписанию раз в 30 минут. Новый запуск отменяет
+# идущий и берёт весь свежий набор цен. Шаги — tools/crm_publish.sh: безопасное — коммит в main, подозрительное —
+# ветка crm/prices и PR человеку; затем шаг «Сборка Pages». Остановить публикацию — Actions → CRM prices → Disable workflow.
+name: CRM prices
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/30 * * * *"
+
+concurrency:
+  group: crm-prices
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  pull-requests: write
+  pages: write
+
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Копия сайта
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Pillow для проверок сайта
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --only-binary=:all: Pillow==12.3.0
+
+      - name: Цены из CRM
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          set -euo pipefail
+          PYTHON="$RUNNER_TEMP/venv/bin/python" bash tools/crm_publish.sh prices
+
+      # И после красного шага цен: прошлый запуск мог запушить цены и быть отменён до сборки
+      - name: Сборка Pages
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          PYTHON="$RUNNER_TEMP/venv/bin/python" bash tools/crm_publish.sh pages
