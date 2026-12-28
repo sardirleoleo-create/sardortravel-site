@@ -7,7 +7,9 @@ Google и мессенджеры читают страницу без скрип
 годятся. Исполняется он в пустом контексте vm: без объектов node (window создаётся внутри), без eval и new Function,
 окружение процесса — только PATH, 10 с на исполнение, наружу — только строка JSON. vm node — не песочница: доступ к
 системе так закрыт, но data.js всё равно код с правами того, кто запускает скрипт, — чужую правку data.js смотри до
-прогона.
+прогона. Из каталога скрипт берёт пути файлов: id и img тура — только [a-z0-9-]+ (как в tools/hero_preload.py), price —
+целое от 0, иначе ошибка до записи. node дольше 60 с — остановлен, ошибка; текст ошибок из data.js печатается без
+управляющих символов.
 
 Что пишет скрипт (остальное в страницах — руками):
 - русские index, catalog, afisha, reviews, favorites, 404 и tour/*: блок от <title> до og:type — title (у тура
@@ -117,6 +119,9 @@ OG_SIZE = '<meta property="og:image:width" content="1200">\n<meta property="og:i
 ROBOTS_LINE = "Disallow: /en/favorites"
 FIX_HINT = ("Пока есть ошибки, скрипт ничего не пишет и не удаляет. Недостающую строку верни по образцу другой страницы "
             "того же вида (например, tour/krabi.html) и прогони снова.")
+NAME_RE = re.compile(r"[a-z0-9-]+")  # id тура — имя tour/{id}.html, img — имя фото assets/{img}.webp
+CTRL_RE = re.compile(r"[\x00-\x09\x0b-\x1f\x7f]")  # управляющие символы, кроме \n
+NODE_TIMEOUT = 60
 
 
 class PageError(Exception):
@@ -142,17 +147,52 @@ def en_path(path):
     return "/en/" if path == "/" else "/en" + path
 
 
+def printable(s):
+    """Текст из data.js — в терминал без управляющих символов: data.js не перекрасит и не сотрёт вывод."""
+    return CTRL_RE.sub("", s)
+
+
+def catalog_problems(tours):
+    """Ошибки полей, из которых скрипт собирает пути файлов и цены: id, img — [a-z0-9-]+, price — целое от 0."""
+    if not isinstance(tours, list) or not all(isinstance(t, dict) for t in tours):
+        return ["node вернул не список туров JSON (data.js подменил window.TOURS, Array.prototype.map или "
+                "JSON.stringify)"]
+
+    def field(t, key):
+        return f"{key} {json.dumps(t.get(key), ensure_ascii=False)[:80]}"
+    out = []
+    for n, t in enumerate(tours, 1):
+        bad = [key for key in ("id", "img") if not (isinstance(t.get(key), str) and NAME_RE.fullmatch(t[key]))]
+        name = f"тур №{n}" + ("" if "id" in bad else f" ({t['id']})")
+        out += [f"{name}: {field(t, key)} — только строчные латинские буквы, цифры и дефис" for key in bad]
+        if type(t.get("price")) is not int or t["price"] < 0:
+            out.append(f"{name}: {field(t, 'price')} — цена «от» целым числом от 0")
+    return out
+
+
 def load_tours():
     """Каталог из data.js исполнением в node: [{id, img, price, unit, ru, en}] в порядке window.TOURS."""
     try:
         out = subprocess.run(["node", "--disallow-code-generation-from-strings", "-e", NODE_JS, str(ROOT / "data.js")],
-                             capture_output=True, text=True, timeout=60, env={"PATH": os.environ.get("PATH", "")})
+                             capture_output=True, text=True, timeout=NODE_TIMEOUT,
+                             env={"PATH": os.environ.get("PATH", "")})
     except FileNotFoundError:
         sys.exit("Нужен Node.js 18+ (команда node): каталог считается исполнением data.js. Установи Node.js и запусти "
                  "снова.")
+    except subprocess.TimeoutExpired:
+        sys.exit(f"data.js исполнялся в node дольше {NODE_TIMEOUT} с, node остановлен — проверь последнюю правку "
+                 "data.js (цикл без конца или ожидание). Ничего не записано и не удалено.")
     if out.returncode:
-        sys.exit(f"data.js не исполнился в node — проверь последнюю правку data.js:\n{out.stderr[-1500:]}")
-    return json.loads(out.stdout)
+        sys.exit(f"data.js не исполнился в node — проверь последнюю правку data.js:\n{printable(out.stderr[-1500:])}")
+    try:
+        tours = json.loads(out.stdout)
+    except ValueError:
+        tours = None
+    problems = catalog_problems(tours)
+    if problems:
+        sys.exit(printable("Каталог в data.js не годится — поправь data.js и запусти снова (ничего не записано и не "
+                           "удалено):\n  " + "\n  ".join(problems)))
+    return tours
 
 
 def head(title, desc, path, pair, og, preload, locale, noindex):
