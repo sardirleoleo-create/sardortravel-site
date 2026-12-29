@@ -365,8 +365,6 @@ body.has-sticky .footer{padding-bottom:96px}
 .review{margin:0;background:var(--card);border-radius:var(--radius);padding:16px;display:flex;flex-direction:column;gap:12px;justify-content:space-between}
 .review blockquote{margin:0;font-size:15px;line-height:1.5}
 .review blockquote::before{content:"“";font-family:var(--display);font-size:32px;line-height:0;color:var(--green);display:block;height:14px}
-.review figcaption{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--muted)}
-.review figcaption strong{color:var(--ink);font-size:14px}
 .card__rev{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--green);font-weight:500;margin-top:2px}
 .review blockquote::before{content:none}
 .review{gap:10px;justify-content:flex-start}

@@ -5,7 +5,8 @@
 CRM отдаёт открытую выгрузку {"version", "enabled", "chat_total", "reviews", "files"}; скрипт переносит её на сайт:
 - reviews.json — массив записей в формате окна чата (tgMsg в app.js), по записи на строку;
 - assets/rv/<msg_id>-<sha8>.webp и a-<sha8>.webp — фото, кадры видео и фото профиля; недостающие качаются из CRM
-  (<адрес выгрузки>/files/<имя>, до 8 одновременно), лишние удаляются;
+  (<адрес выгрузки>/files/<имя>, до 4 одновременно — у ручки CRM предел 8; ответ 5xx, таймаут или сеть — ещё до двух
+  попыток с паузой; окончательный отказ отменяет очередь), лишние удаляются;
 - блок между /* REVIEWS: BEGIN … */ и /* REVIEWS: END */ в data.js: REV_CHAT_TOTAL, REV_COUNT (по полю k записанного
   набора), REV_TOTAL, REV_VER (8 знаков sha256 reviews.json — для ?v=) и REV_CRM (версия выгрузки: по ней CRM видит,
   дошло ли до сайта);
@@ -26,6 +27,8 @@ CRM отдаёт открытую выгрузку {"version", "enabled", "chat_
 - --prices-ref REF (шаг workflow — origin/main): блок PRICES в data.js должен совпасть с REF байт в байт, иначе код 1 —
   правки цен, оставшиеся в дереве после красного шага цен, не уйдут в main коммитом отзывов (З1 #13349).
 - Без изменений — ни одного файла. --check — без записи: код 1 и список, если сайт не равен выгрузке.
+- --legacy REF — откат к прежним отзывам сайта без CRM: блок REVIEWS из data.js коммита REF (до первой публикации из
+  CRM — с массивами REVIEWS и TG_MSGS), reviews.json и assets/rv удаляются, новое ?v=. Сеть не нужна.
 
 Источник — CRM_REVIEWS_URL (по умолчанию — тот же хост CRM, что у цен: tools/crm_prices.py) или --file путь.json;
 выгрузка до 5 МБ, 15 с. Сводка — --summary путь.json и текст в $GITHUB_STEP_SUMMARY.
@@ -40,16 +43,16 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
-import urllib.error
-import urllib.request
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import crm_prices  # noqa: E402
 import site_pages  # noqa: E402
+from crm_prices import TOUR_RE, DataError, FetchError, is_int, set_version, write_summary  # noqa: E402
 
 ROOT = site_pages.ROOT
 RV = ROOT / "assets" / "rv"
@@ -57,12 +60,12 @@ DEFAULT_URL = crm_prices.DEFAULT_URL.rsplit("/", 1)[0] + "/site-reviews"     # �
 MAX_EXPORT = 5_000_000
 MAX_FILE = 1_000_000
 MAX_SIDE = 2000
-TIMEOUT = 15
-AT_ONCE = 8
+AT_ONCE = 4             # файлов одновременно: половина предела открытой ручки CRM (FILES_AT_ONCE = 8, сверх — 503)
+TRIES = 3               # попыток на запрос при 5xx, таймауте и сети; 4xx — сразу отказ
+PAUSE = 2               # пауза перед повтором, секунд (растёт: 2, 4)
 KEYS = {"version", "enabled", "chat_total", "reviews", "files"}
 ENTRY = {"i", "n", "c", "l", "a", "t", "r", "x", "k"}
 HEX64 = re.compile(r"[0-9a-f]{64}")
-TOUR_RE = re.compile(r"[a-z0-9-]{1,60}")
 AVA_RE = re.compile(r"a-[0-9a-f]{8}\.webp")
 TILE_RE = re.compile(r"[0-9]{1,10}-[0-9a-f]{8}\.webp")
 TIME_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
@@ -73,19 +76,6 @@ BEGIN, END = "/* REVIEWS: BEGIN", "/* REVIEWS: END */"
 HEADER = ("/* REVIEWS: BEGIN — пишет tools/crm_reviews.py из CRM (Админка → Отзывы из чата). Руками не править. "
           "REV_CHAT_TOTAL — принятых отзывов в чате, REV_COUNT — отзывов на сайте по турам, REV_TOTAL — на сайте всего, "
           "REV_VER — версия reviews.json (для ?v=), REV_CRM — версия выгрузки CRM (по ней CRM видит, дошло ли). */")
-V_RE = crm_prices.V_RE
-
-
-class DataError(Exception):
-    """Код 1: выгрузка, файл или data.js не годятся."""
-
-
-class FetchError(Exception):
-    """Код 2: сеть или ответ CRM."""
-
-
-def is_int(v, low, high):
-    return type(v) is int and low <= v <= high
 
 
 def text_ok(s, low, high, newline=False):
@@ -166,17 +156,15 @@ def check_export(data):
         raise DataError("; ".join(errors[:10]) + (f" и ещё {len(errors) - 10}" if len(errors) > 10 else ""))
 
 
-def _get(url, limit):
-    try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"Accept": "*/*"}), timeout=TIMEOUT) as r:
-            if r.status != 200:
-                raise FetchError(f"CRM ответила {r.status}")
-            body = r.read(limit + 1)
-    except urllib.error.HTTPError as e:
-        raise FetchError(f"CRM ответила {e.code}") from None
-    except (urllib.error.URLError, OSError) as e:
-        raise FetchError(f"CRM не ответила: {type(e).__name__}") from None
-    return body
+def get(url, limit, accept="*/*"):
+    """Ответ CRM с повтором: 5xx, таймаут или сеть — ещё до TRIES − 1 попыток с паузой; 4xx — сразу FetchError."""
+    for n in range(1, TRIES + 1):
+        try:
+            return crm_prices.get(url, limit, accept)
+        except FetchError as e:
+            if n == TRIES or (e.code is not None and e.code < 500):
+                raise
+            time.sleep(PAUSE * n)
 
 
 def load_export(args):
@@ -186,13 +174,8 @@ def load_export(args):
         except OSError as e:
             raise FetchError(f"файл выгрузки не прочитан: {type(e).__name__}") from None
     else:
-        body = _get(os.environ.get("CRM_REVIEWS_URL") or DEFAULT_URL, MAX_EXPORT)
-    if len(body) > MAX_EXPORT:
-        raise FetchError("выгрузка больше 5 МБ")
-    try:
-        return json.loads(body.decode("utf-8"))
-    except ValueError:
-        raise FetchError("выгрузка — не JSON") from None
+        body = get(os.environ.get("CRM_REVIEWS_URL") or DEFAULT_URL, MAX_EXPORT, "application/json")
+    return crm_prices._decode(body, "выгрузка", MAX_EXPORT)
 
 
 def check_file(name, data, sha):
@@ -216,15 +199,21 @@ def check_file(name, data, sha):
 
 
 def fetch_files(base, need, tmp):
-    """Скачать недостающие файлы во временную папку (до AT_ONCE одновременно); сбой — исключение, ничего не перенесено."""
+    """Скачать недостающие файлы во временную папку (до AT_ONCE одновременно); первый окончательный сбой отменяет
+    очередь (не скачанные не качаются) и поднимается — ничего не перенесено."""
     def one(item):
         name, sha = item
-        data = _get(f"{base}/files/{name}", MAX_FILE)
+        data = get(f"{base}/files/{name}", MAX_FILE)
         check_file(name, data, sha)
         (tmp / name).write_bytes(data)
     with ThreadPoolExecutor(max_workers=AT_ONCE) as pool:
-        for _ in pool.map(one, sorted(need.items())):
-            pass
+        futures = [pool.submit(one, item) for item in sorted(need.items())]
+        try:
+            for f in as_completed(futures):
+                f.result()
+        except BaseException:
+            pool.shutdown(wait=True, cancel_futures=True)
+            raise
 
 
 def read_block(js):
@@ -232,9 +221,7 @@ def read_block(js):
     end = js.find(END, begin + 1)
     if begin < 0 or end < 0 or js.count(BEGIN) != 1:
         raise DataError("в data.js нет блока /* REVIEWS: BEGIN … */ … /* REVIEWS: END */ (или их несколько)")
-    seg = js[begin:end]
-    crm = re.search(r'window\.REV_CRM = "([0-9a-f]{64})";', seg)
-    return begin, end + len(END), (crm.group(1) if crm else None)
+    return begin, end + len(END)
 
 
 def prices_block(js):
@@ -242,13 +229,32 @@ def prices_block(js):
     return js[begin:end] if begin >= 0 and end >= 0 else None
 
 
-def check_prices(js, ref):
-    """З1: блок PRICES дерева = блоку PRICES ref (origin/main) байт в байт."""
+def data_js_at(ref, why):
     r = subprocess.run(["git", "show", f"{ref}:data.js"], cwd=ROOT, capture_output=True, text=True, timeout=60)
     if r.returncode != 0:
-        raise DataError(f"не прочитать data.js из {ref} — блок PRICES не сверен")
-    if prices_block(r.stdout) != prices_block(js):
+        raise DataError(f"не прочитать data.js из {ref} — {why}")
+    return r.stdout
+
+
+def check_prices(js, ref):
+    """З1: блок PRICES дерева = блоку PRICES ref (origin/main) байт в байт."""
+    if prices_block(data_js_at(ref, "блок PRICES не сверен")) != prices_block(js):
         raise DataError(f"блок PRICES в data.js не совпадает с {ref} (правки цен в дереве) — отзывы не записаны")
+
+
+def restore_legacy(ref):
+    """--legacy: прежние отзывы сайта из блока REVIEWS коммита ref; reviews.json и assets/rv — удалить."""
+    old_js = data_js_at(ref, "прежние отзывы не взять")
+    b0, b1 = read_block(old_js)
+    if "window.REVIEWS = [" not in old_js[b0:b1]:
+        raise DataError(f"в {ref} блок REVIEWS без прежних отзывов — нужен коммит до первой публикации из CRM")
+    js = (ROOT / "data.js").read_text(encoding="utf-8")
+    begin, end = read_block(js)
+    new_js = js[:begin] + old_js[b0:b1] + js[end:]
+    (ROOT / "data.js").write_text(new_js, encoding="utf-8", newline="\n")
+    (ROOT / "reviews.json").unlink(missing_ok=True)
+    shutil.rmtree(RV, ignore_errors=True)
+    set_version("r" + hashlib.sha256(new_js.encode("utf-8")).hexdigest()[:8])
 
 
 def render_block(entries, data, ver):
@@ -296,34 +302,31 @@ def report(summary, wrote, version):
     return "\n".join(lines)
 
 
-def write_summary(args, text, summary):
-    print(text)
-    if args.summary:
-        Path(args.summary).write_text(json.dumps(summary, ensure_ascii=False), encoding="utf-8")
-    if os.environ.get("GITHUB_STEP_SUMMARY"):
-        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
-            f.write("```\n" + text + "\n```\n")
-
-
 def main():
     ap = argparse.ArgumentParser(description="Отзывы из CRM: reviews.json, assets/rv и блок REVIEWS data.js.")
     ap.add_argument("--file", help="выгрузка из файла вместо CRM_REVIEWS_URL")
     ap.add_argument("--check", action="store_true", help="только проверить: код 1, если сайт не равен выгрузке")
     ap.add_argument("--summary", help="сводка JSON в этот файл")
     ap.add_argument("--prices-ref", help="ref git, с которым блок PRICES data.js обязан совпасть (origin/main)")
+    ap.add_argument("--legacy", metavar="REF", help="вернуть прежние отзывы сайта из блока REVIEWS коммита REF")
     args = ap.parse_args()
     base = (os.environ.get("CRM_REVIEWS_URL") or DEFAULT_URL).rstrip("/")
     try:
+        if args.legacy:
+            restore_legacy(args.legacy)
+            write_summary(args.summary, f"Отзывы: прежние отзывы сайта из {args.legacy}, reviews.json и assets/rv "
+                                        "удалены", {"legacy": args.legacy, "wrote": True})
+            return
         data = load_export(args)
         check_export(data)
         if data["enabled"] is False:
-            write_summary(args, "Отзывы из CRM: показ отзывов выключен в CRM — сайт не тронут",
+            write_summary(args.summary, "Отзывы из CRM: показ отзывов выключен в CRM — сайт не тронут",
                           {"enabled": False, "wrote": False})
             return
         if not data["reviews"]:
             raise DataError("выгрузка пустая при включённом показе — похоже на сбой выгрузки, сайт не тронут")
         js = (ROOT / "data.js").read_text(encoding="utf-8")
-        begin, end, _crm = read_block(js)
+        begin, end = read_block(js)
         if args.prices_ref:
             check_prices(js, args.prices_ref)
         old_path = ROOT / "reviews.json"
@@ -346,10 +349,10 @@ def main():
             if not same:
                 print("Сайт не равен выгрузке CRM:", report(summary, False, data["version"]), sep="\n", file=sys.stderr)
                 sys.exit(1)
-            write_summary(args, report(summary, False, data["version"]), {**summary, "wrote": False})
+            write_summary(args.summary, report(summary, False, data["version"]), {**summary, "wrote": False})
             return
         if same:
-            write_summary(args, report({**summary, "downloaded": 0, "deleted": 0}, False, data["version"]),
+            write_summary(args.summary, report({**summary, "downloaded": 0, "deleted": 0}, False, data["version"]),
                           {**summary, "wrote": False})
             return
         with tempfile.TemporaryDirectory() as tmp:
@@ -369,16 +372,7 @@ def main():
     except DataError as e:
         print(f"Отзывы из CRM не записаны: {e}", file=sys.stderr)
         sys.exit(1)
-    write_summary(args, report(summary, True, data["version"]), {**summary, "wrote": True})
-
-
-def set_version(v):
-    """?v= у style.css, app.js и data.js во всех русских страницах (английские пишет tools/site_pages.py)."""
-    for page in crm_prices.pages():
-        html = page.read_text(encoding="utf-8")
-        fresh = V_RE.sub(lambda m: m.group(1) + v, html)
-        if fresh != html:
-            page.write_text(fresh, encoding="utf-8", newline="\n")
+    write_summary(args.summary, report(summary, True, data["version"]), {**summary, "wrote": True})
 
 
 if __name__ == "__main__":

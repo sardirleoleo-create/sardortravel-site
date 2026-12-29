@@ -36,10 +36,10 @@ PUSHED="$TMP/crm-pushed"
 note() { printf '%s\n' "$*" | tee -a "$SUMMARY"; }
 field() { "$PY" -c 'import json, sys; v = json.load(open(sys.argv[1]))[sys.argv[2]]; print(", ".join(v) if isinstance(v, list) else len(v) if isinstance(v, dict) else v)' "$1" "$2"; }
 checks() { for t in img_variants share_images hero_preload site_pages; do "$PY" "tools/$t.py" --check; done; }
-commit_build() {  # страницы по data.js, четыре проверки, коммит с сообщением $1
+commit_build() {  # страницы по data.js, четыре проверки, коммит с сообщением $1; дальше — свои пути шага (отзывы)
     "$PY" tools/site_pages.py
     checks
-    git add -A -- data.js sitemap.xml '*.html'
+    git add -A -- data.js sitemap.xml '*.html' "${@:2}"
     git commit -q -m "$1"
 }
 http_code() { grep -o 'HTTP [0-9][0-9][0-9]' "$1" | tail -1 | cut -d' ' -f2; }
@@ -72,7 +72,6 @@ except (ValueError, AttributeError):
     note "Сборка Pages запрошена: $head"
 }
 
-count() { "$PY" -c 'import json, sys; print(len(json.load(open(sys.argv[1]))[sys.argv[2]]))' "$1" "$2"; }
 bot() {
     git config user.name "github-actions[bot]"
     git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -96,10 +95,9 @@ reviews() {
         if git diff --quiet && [ -z "$(git status --porcelain -- reviews.json assets/rv)" ]; then
             return 0
         fi
-        "$PY" tools/site_pages.py
-        checks
-        git add -A -- data.js reviews.json assets/rv sitemap.xml '*.html'
-        git commit -q -m "Отзывы из CRM: +$(count "$TMP/reviews.json" added) −$(count "$TMP/reviews.json" removed) ~$(count "$TMP/reviews.json" changed)"
+        commit_build "$("$PY" -c 'import json, sys; s = json.load(open(sys.argv[1]))
+print("Отзывы из CRM: +%d −%d ~%d" % tuple(len(s[k]) for k in ("added", "removed", "changed")))' "$TMP/reviews.json")" \
+            reviews.json assets/rv
         if git push -q origin HEAD:main; then
             touch "$PUSHED"
             note "Отзывы из CRM — в main: $(git log -1 --format=%s)"

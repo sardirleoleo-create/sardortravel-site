@@ -84,7 +84,11 @@ class DataError(Exception):
 
 
 class FetchError(Exception):
-    """Код 2: сеть или ответ CRM."""
+    """Код 2: сеть или ответ CRM; code — HTTP-код ответа (None — сеть или таймаут)."""
+
+    def __init__(self, text, code=None):
+        super().__init__(text)
+        self.code = code
 
 
 def label_ok(s):
@@ -136,23 +140,26 @@ def check_export(data):
         raise DataError("выгрузка не по схеме:\n  " + "\n  ".join(errors))
 
 
-def fetch(url):
+def get(url, limit, accept="application/json"):
+    """Тело ответа CRM (до limit + 1 байт); не 200, сеть или таймаут — FetchError. Общее с tools/crm_reviews.py."""
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"Accept": "application/json"}),
-                                    timeout=TIMEOUT) as r:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"Accept": accept}), timeout=TIMEOUT) as r:
             if r.status != 200:
-                raise FetchError(f"CRM ответила {r.status}")
-            body = r.read(MAX_BYTES + 1)
+                raise FetchError(f"CRM ответила {r.status}", r.status)
+            return r.read(limit + 1)
     except urllib.error.HTTPError as e:
-        raise FetchError(f"CRM ответила {e.code}") from None
+        raise FetchError(f"CRM ответила {e.code}", e.code) from None
     except (urllib.error.URLError, OSError) as e:
         raise FetchError(f"CRM не ответила: {type(e).__name__}") from None
-    return _decode(body, "ответ CRM")
 
 
-def _decode(body, what):
-    if len(body) > MAX_BYTES:
-        raise FetchError(f"{what} больше 1 МБ")
+def fetch(url, limit=MAX_BYTES):
+    return _decode(get(url, limit), "ответ CRM", limit)
+
+
+def _decode(body, what, limit=MAX_BYTES):
+    if len(body) > limit:
+        raise FetchError(f"{what} больше {limit // 1_000_000} МБ")
     try:
         return json.loads(body.decode("utf-8"))
     except ValueError:
@@ -373,6 +380,25 @@ def pages():
     return sorted([*ROOT.glob("*.html"), *(ROOT / "tour").glob("*.html")])
 
 
+def set_version(v):
+    """?v= у style.css, app.js и data.js во всех русских страницах (английские пишет tools/site_pages.py)."""
+    for page in pages():
+        html = page.read_text(encoding="utf-8")
+        fresh = V_RE.sub(lambda m: m.group(1) + v, html)
+        if fresh != html:
+            page.write_text(fresh, encoding="utf-8", newline="\n")
+
+
+def write_summary(path, text, summary):
+    """Сводка: текст в вывод и в $GITHUB_STEP_SUMMARY, JSON — в path (если задан)."""
+    print(text)
+    if path:
+        Path(path).write_text(json.dumps(summary, ensure_ascii=False), encoding="utf-8")
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+            f.write("```\n" + text + "\n```\n")
+
+
 def report(summary, wrote, mode, version, v):
     lines = [f"Цены из CRM ({mode}): " + (f"записано, ?v={v}" if wrote else "без изменений")]
     for title, key in (("Изменено", "changes"), ("Подозрительно — только через PR", "suspicious")):
@@ -430,21 +456,11 @@ def main():
         text = render(new_block, "—" if keep_first else export["version"])
         v = "c" + hashlib.sha256(text.encode("utf-8")).hexdigest()[:8]
         (ROOT / "data.js").write_text(js[:begin] + text + js[end:], encoding="utf-8", newline="\n")
-        for page in pages():
-            html = page.read_text(encoding="utf-8")
-            fresh = V_RE.sub(lambda m: m.group(1) + v, html)
-            if fresh != html:
-                page.write_text(fresh, encoding="utf-8", newline="\n")
+        set_version(v)
         wrote = True
     text = report(summary, wrote, "check" if args.check else args.mode, export["version"], v)
-    print(text)
-    if args.summary:
-        Path(args.summary).write_text(json.dumps({**summary, "wrote": wrote, "v": v, "version": export["version"],
-                                                  "manual_count": len(summary["manual"])}, ensure_ascii=False),
-                                      encoding="utf-8")
-    if os.environ.get("GITHUB_STEP_SUMMARY"):
-        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
-            f.write("```\n" + text + "\n```\n")
+    write_summary(args.summary, text, {**summary, "wrote": wrote, "v": v, "version": export["version"],
+                                       "manual_count": len(summary["manual"])})
 
 
 if __name__ == "__main__":
