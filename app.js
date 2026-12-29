@@ -380,23 +380,8 @@
       '<span class="badges">' + badges(x).slice(0, 2).map(function (b) { return '<span class="badge">' + t(b) + '</span>'; }).join('') + '</span></div></a>' +
       '<button type="button" class="fav" data-fav="' + x.id + '" aria-pressed="' + fav + '" aria-label="' + (fav ? t('fav_remove') : t('fav_add')) + '">' + icon('heart', 20) + '</button></article>';
   }
-  var MONTHS = { ru: ['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'], en: ['January','February','March','April','May','June','July','August','September','October','November','December'] };
   function revsFor(id) { var n = (window.REV_COUNT || {})[id] || 0; return { length: n }; }
   function revCount(n) { if (lang === 'en') return n + (n === 1 ? ' review' : ' reviews'); var m10 = n % 10, m100 = n % 100; return n + ' ' + (m10 === 1 && m100 !== 11 ? 'отзыв' : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'отзыва' : 'отзывов'); }
-  function homeReviews() { var seen = {}, out = []; (window.REVIEWS || []).forEach(function (r) { var k = r.tour || 'x' + r.msg; if (r.msg !== 11578 && !seen[k] && out.length < 4) { seen[k] = 1; out.push(r); } }); return out; }
-  function review(r, withTour) {
-    var p = r.date.split('-'), when = MONTHS[lang][+p[1] - 1] + ' ' + p[0], tr = r.tour ? byId(r.tour) : null;
-    var guest = r.name === 'Гость из чата', nm = guest && lang === 'en' ? 'Guest from our chat' : r.name;
-    var link = r.msg ? chatUrl(r.msg) : '';
-    var initial = guest ? '' : esc(r.name.charAt(0));
-    return '<figure class="review" data-msg="' + (r.msg || '') + '">' +
-      '<figcaption class="review__head"><span class="review__ava' + (guest ? ' review__ava--guest' : '') + '" aria-hidden="true">' + (initial || icon('chat', 16)) + '</span>' +
-        '<span class="review__who"><strong>' + esc(nm) + '</strong><span>' + when + (lang === 'en' ? ' · in Russian' : '') + '</span></span>' +
-        '<span class="review__tg" title="Telegram">' + TG_ICON + '</span></figcaption>' +
-      '<blockquote>' + esc(r.text) + '</blockquote>' +
-      '<div class="review__foot">' + (withTour && tr ? '<a href="' + href('/tour/' + tr.id) + '">' + esc(L(tr).name) + '</a>' : '<span></span>') +
-        (link ? '<a class="review__src" href="' + link + '" target="_blank" rel="noopener">' + (lang === 'ru' ? 'Оригинал в Telegram' : 'Original on Telegram') + ' ↗</a>' : '') + '</div></figure>';
-  }
   var TG_ICON = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#2AABEE"/><path d="M5.4 11.8l10.9-4.2c.5-.2 1 .1.8.9l-1.9 8.8c-.1.6-.5.8-1 .5l-2.8-2.1-1.4 1.3c-.2.2-.3.3-.6.3l.2-2.9 5.3-4.8c.2-.2 0-.3-.3-.1l-6.6 4.1-2.8-.9c-.6-.2-.6-.6.2-.8z" fill="#fff"/></svg>';
   /* отзывы в виде настоящего окна Telegram-чата (тёмная тема iOS) — данные настоящих сообщений (window.TG_MSGS) */
   var TG_AVA = ['#ff885e,#ff516a', '#ffcd6a,#ffa85c', '#82b1ff,#665fff', '#a0de7e,#54cb68', '#53edd6,#28c9b7', '#72d5fd,#2a9ef1', '#e0a2f3,#d669ed'];
@@ -409,20 +394,24 @@
     return lang === 'ru' ? d.getUTCDate() + ' ' + mon[d.getUTCMonth()] : mon[d.getUTCMonth()] + ' ' + d.getUTCDate();
   }
   function plural(n, f) { var a = n % 10, b = n % 100; return f[a === 1 && b !== 11 ? 0 : a >= 2 && a <= 4 && (b < 10 || b >= 20) ? 1 : 2]; }
-  /* одна запись отзыва: {i:id, n:имя, c:цвет, l:буква, a:есть аватар, t:время, r:реакции, x:текст, k:[экскурсии], g:{w,h,t:[[left,top,w,h,видео]]}, old:старые имена файлов} */
+  /* одна запись отзыва: {i:id, n:имя, c:цвет, l:буква, a:файл аватарки из CRM (строка) или 0, t:время, r:реакции, x:текст,
+     k:[экскурсии], p:место в закрепе, g:{w,h,t:[[left,top,w,h,видео,файл]]}, old:запасной набор без файлов}. Файлы из CRM
+     (#13349) — assets/rv/<имя> (пишет tools/crm_reviews.py); старый вид без имён файлов (a: 1, плитка без t[5]) — прежнее
+     правило имён r<id>a.webp и r<id>-<k>.webp */
   function tgMsg(m, withTour, hideDay) {
     var ru = lang === 'ru', A = BASE, id = m.i, link = chatUrl(id);
     var tr = withTour && m.k && m.k.length ? byId(m.k[0]) : null;
     /* запасной набор (m.old — reviews.json нет): фото и аватарок гостей на сайте нет — буква вместо аватарки, без
        альбома, ссылка «Открыть в Telegram» остаётся (#13306; гостю с меткой партнёра — нет, #13347); m.g не трогаем —
        по нему отбираются отзывы главной */
-    var fa = 'r' + id + 'a.webp', fm = function (k) { return 'r' + id + '-' + k + '.webp'; };
+    var fa = typeof m.a === 'string' ? 'rv/' + m.a : 'r' + id + 'a.webp';
+    var fm = function (k, t) { return typeof t[5] === 'string' ? 'rv/' + t[5] : 'r' + id + '-' + k + '.webp'; };
     var ava = m.a && !m.old ? '<img class="tgm__ava" src="' + A + fa + '" alt="" width="34" height="34" loading="lazy">' : '<span class="tgm__ava" style="background:linear-gradient(' + TG_AVA[m.c || 0] + ')" aria-hidden="true">' + esc((m.l || m.n.charAt(0) || '?').toUpperCase()) + '</span>';
     var media = '';
     if (!m.old && m.g && m.g.t && m.g.t.length) {
       var ratio = ' style="aspect-ratio:' + m.g.w + '/' + m.g.h + '"', tiles = m.g.t.map(function (t, k) {
         var st = 'left:' + (t[0] / m.g.w * 100) + '%;top:' + (t[1] / m.g.h * 100) + '%;width:' + (t[2] / m.g.w * 100) + '%;height:' + (t[3] / m.g.h * 100) + '%';
-        return '<span class="tgm__tile" style="' + st + '"><img src="' + A + fm(k) + '" alt="" loading="lazy">' + (t[4] ? PLAY + (t[4] !== 'v' ? '<span class="tgm__dur">' + esc(t[4]) + '</span>' : '') : '') + '</span>';
+        return '<span class="tgm__tile" style="' + st + '"><img src="' + A + fm(k, t) + '" alt="" loading="lazy">' + (t[4] ? PLAY + (t[4] !== 'v' ? '<span class="tgm__dur">' + esc(t[4]) + '</span>' : '') : '') + '</span>';
       }).join('');
       /* гостю с меткой партнёра (#13347) — те же фото, но не ссылка в чат */
       media = link ? '<a class="tgm__album" href="' + link + '" target="_blank" rel="noopener"' + ratio + ' aria-label="' + (ru ? 'Фото и видео — открыть в Telegram' : 'Photos and videos — open on Telegram') + '">' + tiles + '</a>' : '<div class="tgm__album"' + ratio + '>' + tiles + '</div>';
@@ -449,22 +438,32 @@
     var M = window.TG_MSGS || {};
     return (window.REVIEWS || []).map(function (r) { var m = M[r.msg] || {}; return { i: r.msg, n: m.n || r.name, c: m.c, l: m.l, a: m.a, t: m.t, r: m.r || [], x: m.x || r.text, k: r.tour ? [r.tour] : [], g: m.g, old: 1 }; });
   }
+  /* порядок (#13349): закреплённые (p) — первыми по месту, остальные — от новых к старым. reviews.json не загрузился, а
+     запасного набора в data.js нет (после первой публикации из CRM) — null: окно пишет «Отзывы не загрузились» */
   function loadRevs(cb) {
     if (REVS) return cb(REVS);
     revWait.push(cb); if (revWait.length > 1) return;
-    var done = function (d) { d.sort(function (a, b) { return (b.t || '') < (a.t || '') ? -1 : 1; }); REVS = d; revWait.splice(0).forEach(function (f) { f(d); }); };
-    if (HASH || !window.fetch) return done(legacyRevs());
-    fetch('/reviews.json?v=' + (window.REV_VER || 1)).then(function (r) { return r.json(); }).then(done).catch(function () { done(legacyRevs()); });
+    var done = function (d) {
+      if (d && !Array.isArray(d)) d = null;
+      if (d) { d.sort(function (a, b) { var pa = a.p || 1e3, pb = b.p || 1e3; return pa !== pb ? pa - pb : (b.t || '') < (a.t || '') ? -1 : 1; }); REVS = d; }
+      revWait.splice(0).forEach(function (f) { f(d); });
+    };
+    var fallback = function () { var old = legacyRevs(); done(old.length ? old : null); };
+    if (HASH || !window.fetch) return fallback();
+    fetch('/reviews.json?v=' + (window.REV_VER || 1)).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(done).catch(fallback);
   }
   function revsOf(all, tourId) { if (!tourId) return all; var own = all.filter(function (m) { return m.k && m.k.indexOf(tourId) >= 0; }), al = (window.REV_ALIAS || {})[tourId]; return own.length || !al ? own : all.filter(function (m) { return m.k && m.k.indexOf(al) >= 0; }); }
   function fillRevs(root) {
     root.querySelectorAll('[data-revs]').forEach(function (box) {
       var o = JSON.parse(box.getAttribute('data-revs'));
       loadRevs(function (all) {
+        var ru = lang === 'ru';
+        if (!all) { box.innerHTML = '<div class="tgwin__error" role="status">' + (ru ? 'Отзывы не загрузились — обновите страницу' : 'Reviews did not load — refresh the page') + '</div>'; return; }
         /* у тура нет своих отзывов — показываем общие (без экскурсии), но числа им не даём: это не отзывы о туре (#13306) */
-        var list = revsOf(all, o.tour), own = list.length, ru = lang === 'ru';
+        var list = revsOf(all, o.tour), own = list.length;
         if (o.tour && !own) list = all.filter(function (m) { return !m.k || !m.k.length; });
-        if (o.home) { var score = function (m) { return (m.r || []).reduce(function (s, x) { return s + (parseInt(x.replace(/\D+/g, ''), 10) || 0); }, 0) + (m.a ? 2 : 0); }; list = ['jetski', 'early-phi-phi', 'similan', 'five-pearls', 'avatar', 'krabi'].map(function (tid) { return all.filter(function (m) { return m.k && m.k[0] === tid && m.n && m.g && m.x.length >= 120 && m.x.length <= 700; }).sort(function (a, b) { return score(b) - score(a); })[0]; }).filter(Boolean).slice(0, 5); }
+        /* главная (#13349, З12в): закреплённые — первыми в своём порядке, дальше прежний отбор по турам; всего 5, как было */
+        if (o.home) { var score = function (m) { return (m.r || []).reduce(function (s, x) { return s + (parseInt(x.replace(/\D+/g, ''), 10) || 0); }, 0) + (m.a ? 2 : 0); }; list = all.filter(function (m) { return m.p; }).concat(['jetski', 'early-phi-phi', 'similan', 'five-pearls', 'avatar', 'krabi'].map(function (tid) { return all.filter(function (m) { return !m.p && m.k && m.k[0] === tid && m.n && m.g && m.x.length >= 120 && m.x.length <= 700; }).sort(function (a, b) { return score(b) - score(a); })[0]; }).filter(Boolean)).slice(0, 5); }
         var per = o.per || 8, page = o.page || 1, start = o.paged ? (page - 1) * per : 0, shown = o.paged ? list.slice(start, start + per) : list.slice(0, per);
         box.innerHTML = tgList(shown, o.withTour);
         var foot = box.parentNode.querySelector('.tgwin__more');
@@ -536,25 +535,6 @@
     return '<ul class="trust">' + item('<span>' + t('trust_tat') + full(t('trust_tat_no') + ' ' + TAT) + '</span>') +
       (C ? item(chatEl('span', '', chatUrl(), rv ? revCount(rv) + short(t('trust_chat_s')) + full(t('trust_chat')) : t('trust_chat_open'))) : '') +
       item('<span>' + rus + '</span>') + item('<span>' + t('w4') + '</span>') + '</ul>';
-  }
-  /* на боевом сайте подгружаем настоящие сообщения из Telegram вместо текста */
-  function liveReviews(root) {
-    if (HASH || !('IntersectionObserver' in window)) return;
-    var url = chatUrl(); if (!url) return;   /* гостю с меткой партнёра виджет чата не встраиваем (#13347) */
-    var slug = url.split('/').pop();
-    var io = new IntersectionObserver(function (es) {
-      es.forEach(function (e) {
-        if (!e.isIntersecting) return; io.unobserve(e.target);
-        var fig = e.target, id = fig.getAttribute('data-msg'); if (!id) return;
-        var box = document.createElement('div'); box.className = 'review__live';
-        var s = document.createElement('script'); s.async = true; s.src = 'https://telegram.org/js/telegram-widget.js?22';
-        s.setAttribute('data-telegram-post', slug + '/' + id); s.setAttribute('data-width', '100%'); s.setAttribute('data-userpic', 'false'); s.setAttribute('data-color', '123C3A');
-        box.appendChild(s); fig.appendChild(box);
-        var mo = new MutationObserver(function () { var f = box.querySelector('iframe'); if (f) { mo.disconnect(); f.addEventListener('load', function () { fig.classList.add('is-live'); }); } });
-        mo.observe(box, { childList: true, subtree: true });
-      });
-    }, { rootMargin: '200px' });
-    root.querySelectorAll('.revs .review[data-msg], .rail--rev .review[data-msg]').forEach(function (f) { io.observe(f); });
   }
   /* top — сколько первых карточек грузить сразу и первыми (главная и каталог — 2, #13306) */
   function cards(list, kind, top) { return list.map(function (x, i) { return card(x, kind, i < (top || 0)); }).join(''); }
@@ -798,7 +778,6 @@
     });
     document.getElementById('date-input').addEventListener('change', function (e) { if (e.target.value) { state.date = e.target.value; update(); } });
     update();
-    liveReviews(main);
   }
 
   function cancelPanel(x) {

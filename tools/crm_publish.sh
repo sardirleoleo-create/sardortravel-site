@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Публикация цен из CRM — шаги workflow .github/workflows/crm-prices.yml (запуск из корня копии сайта, ветка main).
+# Публикация цен и отзывов из CRM — шаги workflow .github/workflows/crm-prices.yml (запуск из корня копии сайта, ветка main).
 # Отдельным файлом: тесты гоняют эти же шаги на копии сайта с локальным голым репо вместо GitHub.
 #
 #   bash tools/crm_publish.sh prices — шаг «Цены из CRM»:
@@ -12,9 +12,16 @@
 #    в сводке, шаг зелёный. Подозрительного нет и шаг 1 с кодом 0 — ветка crm/prices удаляется (PR закрывается), кроме
 #    признака сбоя выгрузки (keep_branch скрипта цен: без туров или туров меньше половины) — тогда ветка цела, причина в
 #    сводке; если ветка меняет туры, у которых в CRM сняли связи, — предупреждение в сводке и в начале тела PR.
-# В коммит идут только data.js, sitemap.xml и страницы *.html — то, что пишут скрипт цен и tools/site_pages.py.
+# В коммит идут только data.js, sitemap.xml и страницы *.html — то, что пишут скрипт цен и tools/site_pages.py; у отзывов
+# ещё reviews.json и assets/rv/. Отметка «был пуш» ($RUNNER_TEMP/crm-pushed) ставит шаг цен (стирая прежнюю) и шаг
+# отзывов (не стирая).
+#   bash tools/crm_publish.sh reviews — шаг «Отзывы из CRM» (#13349), и после красного шага цен:
+# 3. Свежий main без следов шага цен (checkout -f и clean: подозрительные цены красного шага не уйдут в main мимо PR,
+#    З1) → tools/crm_reviews.py (блок PRICES сверяет с origin/main) → изменений нет — шаг зелёный; есть —
+#    tools/site_pages.py → четыре проверки --check → коммит «Отзывы из CRM: +N −M ~K» → пуш в main. Main ушёл вперёд —
+#    один повтор с начала, второй отказ — красный. Код 1 или 2 скрипта отзывов — красный шаг, ничего не коммитим.
 #   bash tools/crm_publish.sh pages — шаг «Сборка Pages»:
-# 3. Запрос сборки Pages — после пуша шага «Цены из CRM» или если последняя сборка Pages не с головы main и не идёт.
+# 4. Запрос сборки Pages — после пуша шага цен или отзывов или если последняя сборка Pages не с головы main и не идёт.
 #    Отказ запроса или ответ не JSON — код в сводке, шаг красный (следующий запуск повторит).
 # Данные CRM в команды попадают только через файлы (сводки скрипта цен), не через подстановки workflow.
 set -euo pipefail
@@ -65,14 +72,54 @@ except (ValueError, AttributeError):
     note "Сборка Pages запрошена: $head"
 }
 
+count() { "$PY" -c 'import json, sys; print(len(json.load(open(sys.argv[1]))[sys.argv[2]]))' "$1" "$2"; }
+bot() {
+    git config user.name "github-actions[bot]"
+    git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+}
+
+reviews() {
+    bot
+    local code
+    for attempt in 1 2; do
+        git fetch -q origin main
+        git checkout -q -f -B main origin/main
+        git clean -fdq
+        set +e
+        "$PY" tools/crm_reviews.py --summary "$TMP/reviews.json" --prices-ref origin/main
+        code=$?
+        set -e
+        if [ "$code" -ne 0 ]; then
+            note "Скрипт отзывов вернул код $code — сайт не тронут."
+            return "$code"
+        fi
+        if git diff --quiet && [ -z "$(git status --porcelain -- reviews.json assets/rv)" ]; then
+            return 0
+        fi
+        "$PY" tools/site_pages.py
+        checks
+        git add -A -- data.js reviews.json assets/rv sitemap.xml '*.html'
+        git commit -q -m "Отзывы из CRM: +$(count "$TMP/reviews.json" added) −$(count "$TMP/reviews.json" removed) ~$(count "$TMP/reviews.json" changed)"
+        if git push -q origin HEAD:main; then
+            touch "$PUSHED"
+            note "Отзывы из CRM — в main: $(git log -1 --format=%s)"
+            return 0
+        fi
+        if [ "$attempt" -eq 2 ]; then
+            note "Пуш отзывов в main отклонён дважды (main ушёл вперёд) — отзывы доделает следующий запуск."
+            return 1
+        fi
+    done
+}
+
 case "${1:-}" in
     pages) pages; exit $? ;;
+    reviews) reviews; exit $? ;;
     prices) ;;
-    *) echo "запуск: crm_publish.sh prices | pages" >&2; exit 2 ;;
+    *) echo "запуск: crm_publish.sh prices | reviews | pages" >&2; exit 2 ;;
 esac
 
-git config user.name "github-actions[bot]"
-git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+bot
 rm -f "$PUSHED"
 
 # ── 1. безопасное — в main ──
